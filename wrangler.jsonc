@@ -1,0 +1,36 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "folio-zine",
+  "main": "worker/index.js",
+  "compatibility_date": "2025-12-01",
+  "workers_dev": true,
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/uploads/*"]
+  },
+  "routes": [
+    {
+      "pattern": "memoryalbum.app",
+      "custom_domain": true
+    },
+    {
+      "pattern": "www.memoryalbum.app",
+      "custom_domain": true
+    }
+  ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "folio-zine-db",
+      "database_id": "180177e1-ce07-47aa-a22e-304e902e1289"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "BUCKET",
+      "bucket_name": "folio-zine-uploads"
+    }
+  ]
+}

@@ -1,0 +1,840 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: #f2efe9;
+  color: #2d2822;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", "Microsoft YaHei", sans-serif;
+  overflow-x: hidden;
+}
+
+/* =================================================================== */
+/* 10 CURATED COMMON + DISTINCTIVE EDITORIAL / ARTISTIC FONTS          */
+/* =================================================================== */
+.f-serif    { font-family: "STZhongsong", "Songti SC", "STSong", "SimSun", Georgia, serif; letter-spacing: 0.07em; }
+.f-sans     { font-family: "Helvetica Neue", "PingFang SC", "Microsoft YaHei", -apple-system, sans-serif; letter-spacing: 0.03em; }
+.f-hand     { font-family: "STXingkai", "Kaiti SC", "STKaiti", "KaiTi", cursive, serif; letter-spacing: 0.07em; }
+.f-fangsong { font-family: "STFangsong", "FangSong", "Songti SC", Georgia, serif; letter-spacing: 0.09em; }
+.f-bold     { font-family: "SimHei", "PingFang SC", "Arial Black", "Microsoft YaHei", sans-serif; font-weight: 800; letter-spacing: 0.04em; }
+.f-mono     { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; letter-spacing: 0.08em; }
+.f-italic   { font-family: Georgia, "Palatino Linotype", "STSong", "Songti SC", serif; font-style: italic; letter-spacing: 0.05em; }
+.f-wide     { font-family: "Microsoft YaHei Light", "PingFang SC", "Helvetica Neue", sans-serif; font-weight: 300; letter-spacing: 0.22em; }
+.f-round    { font-family: "YouYuan", "Hiragino Maru Gothic ProN", "PingFang SC", "Microsoft YaHei", sans-serif; letter-spacing: 0.06em; }
+.f-wei      { font-family: "STXinwei", "LiSu", "STLiti", "KaiTi", serif; letter-spacing: 0.08em; }
+
+/* =================================================================== */
+/* 8 CURATED GLOBAL CANVAS / STUDIO BACKDROP THEMES (Persisted!)       */
+/* =================================================================== */
+.canvas-gallery-stone {
+  background-color: #e8e6e0;
+  background-image:
+    radial-gradient(circle at 50% 24%, rgba(255, 255, 255, 0.72), transparent 62%),
+    radial-gradient(rgba(24, 24, 27, 0.038) 0.8px, transparent 0.8px),
+    linear-gradient(180deg, #eeede8 0%, #e1dfd8 100%);
+  background-size: 100% 100%, 22px 22px, 100% 100%;
+}
+
+/* Afternoon Sunlight through Venetian Blinds — Architectural Gallery Vibe */
+.canvas-sunlit-blinds {
+  background-color: #dfd6c6;
+  background-image:
+    repeating-linear-gradient(
+      118deg,
+      rgba(42, 34, 24, 0.095) 0px,
+      rgba(42, 34, 24, 0.095) 26px,
+      rgba(255, 248, 232, 0.14) 26px,
+      rgba(255, 248, 232, 0.14) 72px
+    ),
+    radial-gradient(circle at 76% 18%, rgba(255, 234, 186, 0.56), transparent 56%),
+    linear-gradient(155deg, #efe8da 0%, #d8cebc 100%);
+}
+
+.canvas-linen-table {
+  background-color: #e4dfd5;
+  background-image:
+    radial-gradient(circle at 50% 35%, rgba(255, 253, 248, 0.52), transparent 65%),
+    repeating-linear-gradient(0deg, rgba(84, 74, 62, 0.045) 0px, rgba(84, 74, 62, 0.045) 1px, transparent 1px, transparent 4px),
+    repeating-linear-gradient(90deg, rgba(84, 74, 62, 0.04) 0px, rgba(84, 74, 62, 0.04) 1px, transparent 1px, transparent 4px);
+}
+
+.canvas-concrete-loft {
+  background-color: #d6d9dc;
+  background-image:
+    radial-gradient(circle at 22% 18%, rgba(255, 255, 255, 0.55), transparent 52%),
+    radial-gradient(rgba(30, 35, 42, 0.05) 1px, transparent 0),
+    linear-gradient(165deg, #e2e4e7 0%, #c8cdd2 100%);
+  background-size: 100% 100%, 14px 14px, 100% 100%;
+}
+
+.canvas-dopamine-mist {
+  background-color: #f4f3f6;
+  background-image:
+    radial-gradient(circle at 16% 20%, rgba(255, 221, 223, 0.56), transparent 46%),
+    radial-gradient(circle at 84% 24%, rgba(180, 225, 216, 0.52), transparent 46%),
+    radial-gradient(circle at 52% 86%, rgba(253, 242, 180, 0.48), transparent 50%),
+    linear-gradient(180deg, #faf9fc 0%, #eff0f4 100%);
+}
+
+.canvas-walnut-atelier {
+  background-color: #261d17;
+  background-image:
+    radial-gradient(circle at 50% 36%, rgba(255, 224, 180, 0.14), transparent 58%),
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 232, 200, 0.025) 0px,
+      rgba(255, 232, 200, 0.025) 2px,
+      rgba(0, 0, 0, 0.07) 2px,
+      rgba(0, 0, 0, 0.07) 9px
+    ),
+    linear-gradient(160deg, #352820 0%, #1c1511 100%);
+}
+
+.canvas-midnight-velvet {
+  background-color: #141f1a;
+  background-image:
+    radial-gradient(circle at 50% 34%, rgba(196, 220, 202, 0.12), transparent 56%),
+    radial-gradient(rgba(255, 255, 255, 0.03) 0.8px, transparent 0.8px),
+    linear-gradient(170deg, #1d2d25 0%, #0e1612 100%);
+  background-size: 100% 100%, 18px 18px, 100% 100%;
+}
+
+.canvas-darkroom-obsidian {
+  background-color: #121316;
+  background-image:
+    radial-gradient(circle at 50% 40%, rgba(255, 255, 255, 0.065), transparent 58%),
+    radial-gradient(rgba(255, 255, 255, 0.035) 0.8px, transparent 0.8px),
+    linear-gradient(180deg, #17181d 0%, #0d0e11 100%);
+  background-size: 100% 100%, 22px 22px, 100% 100%;
+}
+
+.editorial-stage {
+  background-color: #f2f1ed;
+}
+
+/* =================================================================== */
+/* PHOTOREALISTIC 3D HARDCOVER BOOK & NATURAL OPTICAL SPINE GUTTER     */
+/* (RED LINE: Photos stay 100% flat, crisp, undistorted & unobstructed)*/
+/* =================================================================== */
+.book-scene {
+  perspective: 2400px;
+}
+.closed-book {
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.closed-book:hover {
+  transform: translateY(-7px) rotateY(-8deg) rotateX(1.5deg);
+}
+.spine-crease {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 22px;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    rgba(0, 0, 0, 0.24) 0%,
+    rgba(255, 255, 255, 0.28) 20%,
+    rgba(0, 0, 0, 0.1) 48%,
+    rgba(255, 255, 255, 0.18) 65%,
+    transparent 100%
+  );
+  border-top-left-radius: 5px;
+  border-bottom-left-radius: 5px;
+}
+.page-thickness {
+  position: absolute;
+  top: 5px;
+  bottom: 5px;
+  right: -11px;
+  width: 11px;
+  pointer-events: none;
+  border-top-right-radius: 2px;
+  border-bottom-right-radius: 2px;
+  background: repeating-linear-gradient(90deg, #faf9f6 0px, #faf9f6 1.5px, #dcd9d0 1.5px, #dcd9d0 2.5px);
+  box-shadow: 5px 12px 24px rgba(15, 18, 24, 0.18);
+}
+
+/* Open Hardcover Cloth Case with recessed central spine hinge */
+.hardcover-board {
+  background-color: #d6d1c6;
+  background-image:
+    linear-gradient(
+      90deg,
+      rgba(40, 36, 30, 0.08) 0%,
+      rgba(255, 255, 255, 0.22) 2%,
+      transparent 8%,
+      transparent 47%,
+      rgba(30, 26, 20, 0.22) 49.5%,
+      rgba(20, 18, 14, 0.32) 50%,
+      rgba(30, 26, 20, 0.22) 50.5%,
+      transparent 53%,
+      transparent 92%,
+      rgba(255, 255, 255, 0.16) 98%,
+      rgba(40, 36, 30, 0.1) 100%
+    ),
+    repeating-linear-gradient(0deg, rgba(60, 56, 48, 0.055) 0px, rgba(60, 56, 48, 0.055) 1px, transparent 1px, transparent 3px),
+    repeating-linear-gradient(90deg, rgba(60, 56, 48, 0.045) 0px, rgba(60, 56, 48, 0.045) 1px, transparent 1px, transparent 3px);
+  box-shadow:
+    0 42px 86px -20px rgba(12, 14, 18, 0.38),
+    0 18px 34px -12px rgba(12, 14, 18, 0.22),
+    0 3px 0 0 #b7b1a4,
+    0 6px 10px rgba(12, 14, 18, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+
+.hardcover-board-dark {
+  background-color: #24262c;
+  background-image:
+    linear-gradient(
+      90deg,
+      rgba(0, 0, 0, 0.25) 0%,
+      rgba(255, 255, 255, 0.08) 2%,
+      transparent 8%,
+      transparent 47%,
+      rgba(0, 0, 0, 0.45) 49.5%,
+      rgba(0, 0, 0, 0.65) 50%,
+      rgba(0, 0, 0, 0.45) 50.5%,
+      transparent 53%,
+      transparent 92%,
+      rgba(255, 255, 255, 0.05) 98%,
+      rgba(0, 0, 0, 0.3) 100%
+    ),
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.03) 0px, rgba(255, 255, 255, 0.03) 1px, transparent 1px, transparent 3px),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.025) 0px, rgba(255, 255, 255, 0.025) 1px, transparent 1px, transparent 3px);
+  box-shadow:
+    0 46px 96px -16px rgba(0, 0, 0, 0.8),
+    0 18px 36px -10px rgba(0, 0, 0, 0.55),
+    0 3px 0 0 #141519,
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+/* Realistic Multi-Sheet Stepped Paper Stacks on Left & Right Outer Edges */
+.paper-stack-left {
+  background: linear-gradient(
+    90deg,
+    #cac5b9 0%,
+    #f6f5f0 16%,
+    #dad6cb 28%,
+    #fbfaf7 44%,
+    #dfdbd1 58%,
+    #fcfbf8 74%,
+    #e5e2d8 88%,
+    #ffffff 100%
+  );
+  box-shadow: -2px 2px 6px rgba(15, 18, 24, 0.18);
+}
+.paper-stack-right {
+  background: linear-gradient(
+    90deg,
+    #ffffff 0%,
+    #e5e2d8 12%,
+    #fcfbf8 26%,
+    #dfdbd1 42%,
+    #fbfaf7 56%,
+    #dad6cb 72%,
+    #f6f5f0 84%,
+    #cac5b9 100%
+  );
+  box-shadow: 2px 2px 6px rgba(15, 18, 24, 0.18);
+}
+.paper-stack-bottom {
+  background: linear-gradient(
+    180deg,
+    #ebe8df 0%,
+    #faf9f5 40%,
+    #d4cfc3 75%,
+    #bfb9ab 100%
+  );
+}
+
+/* Photorealistic Optical Center Spine Shadow (Multiply blend -> ZERO drawn-line fake feel!) */
+.spread-gutter-optical {
+  background: linear-gradient(
+    90deg,
+    rgba(24, 22, 18, 0) 0%,
+    rgba(24, 22, 18, 0.015) 16%,
+    rgba(24, 22, 18, 0.045) 30%,
+    rgba(24, 22, 18, 0.11) 41%,
+    rgba(24, 22, 18, 0.22) 47.5%,
+    rgba(16, 14, 12, 0.36) 49.8%,
+    rgba(16, 14, 12, 0.34) 50.4%,
+    rgba(24, 22, 18, 0.19) 52.8%,
+    rgba(24, 22, 18, 0.09) 60%,
+    rgba(24, 22, 18, 0.035) 72%,
+    rgba(24, 22, 18, 0.012) 86%,
+    rgba(24, 22, 18, 0) 100%
+  );
+  mix-blend-mode: multiply;
+}
+
+/* Soft Specular Page-Arch Highlight beside the spine */
+.spread-gutter-specular {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.16) 24%,
+    rgba(255, 255, 255, 0.04) 44%,
+    transparent 49%,
+    transparent 51%,
+    rgba(255, 255, 255, 0.08) 55%,
+    rgba(255, 255, 255, 0.22) 72%,
+    transparent 100%
+  );
+  mix-blend-mode: screen;
+}
+
+/* Subtle Stitched Book Binding V-Dip at Top & Bottom Center */
+.spine-notch-top {
+  background: radial-gradient(ellipse at 50% 0%, rgba(18, 16, 14, 0.32) 0%, rgba(18, 16, 14, 0.08) 55%, transparent 80%);
+}
+.spine-notch-bottom {
+  background: radial-gradient(ellipse at 50% 100%, rgba(18, 16, 14, 0.35) 0%, rgba(18, 16, 14, 0.09) 55%, transparent 80%);
+}
+
+/* =================================================================== */
+/* TRUE DOUBLE-SIDED 3D SEAMLESS PAGE FLIP (Real Front & Back Pages!)  */
+/* =================================================================== */
+.flip-leaf-3d {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50%;
+  z-index: 55;
+  pointer-events: none;
+  transform-style: preserve-3d;
+  will-change: transform;
+  transition: transform 0.68s cubic-bezier(0.36, 0.04, 0.2, 1);
+}
+.flip-leaf-next {
+  left: 50%;
+  transform-origin: left center;
+  transform: rotateY(0deg);
+}
+.flip-leaf-next.is-turning {
+  transform: rotateY(-180deg);
+}
+.flip-leaf-prev {
+  left: 0;
+  transform-origin: right center;
+  transform: rotateY(0deg);
+}
+.flip-leaf-prev.is-turning {
+  transform: rotateY(180deg);
+}
+
+.flip-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  overflow: hidden;
+  background: #ffffff;
+}
+.flip-face-front {
+  transform: rotateY(0deg);
+}
+.flip-face-back-next {
+  transform: rotateY(180deg);
+}
+.flip-face-back-prev {
+  transform: rotateY(-180deg);
+}
+
+/* Moving optical lighting shadow sweep across front & back of turning sheet */
+.flip-shadow-front {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 50;
+  background: linear-gradient(90deg, rgba(16, 14, 12, 0.24) 0%, rgba(16, 14, 12, 0.06) 28%, transparent 72%);
+  opacity: 0;
+  transition: opacity 0.68s ease;
+}
+.flip-leaf-3d.is-turning .flip-shadow-front {
+  opacity: 1;
+}
+.flip-shadow-back {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 50;
+  background: linear-gradient(270deg, rgba(16, 14, 12, 0.22) 0%, rgba(16, 14, 12, 0.04) 30%, transparent 75%);
+  opacity: 0.9;
+  transition: opacity 0.68s ease;
+}
+.flip-leaf-3d.is-turning .flip-shadow-back {
+  opacity: 0;
+}
+
+/* Mobile smooth single-page turn transitions */
+.mobile-turn-next {
+  animation: mobTurnNext 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.mobile-turn-prev {
+  animation: mobTurnPrev 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes mobTurnNext {
+  0%   { opacity: 0.5; transform: translateX(28px) rotateY(-12deg) scale(0.98); }
+  100% { opacity: 1; transform: translateX(0) rotateY(0deg) scale(1); }
+}
+@keyframes mobTurnPrev {
+  0%   { opacity: 0.5; transform: translateX(-28px) rotateY(12deg) scale(0.98); }
+  100% { opacity: 1; transform: translateX(0) rotateY(0deg) scale(1); }
+}
+
+.open-pop {
+  animation: openPop 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes openPop {
+  0% { opacity: 0; transform: scale(0.94) rotateY(-10deg); }
+  100% { opacity: 1; transform: scale(1) rotateY(0); }
+}
+
+/* Tactile Paper Texture Surfaces */
+.tex-cotton {
+  background-color: #f9f7f2;
+  background-image:
+    radial-gradient(rgba(110, 100, 86, 0.07) 1px, transparent 0),
+    radial-gradient(rgba(110, 100, 86, 0.045) 1px, transparent 0);
+  background-size: 14px 14px;
+  background-position: 0 0, 7px 7px;
+}
+.tex-linen {
+  background-color: #f1eee7;
+  background-image:
+    repeating-linear-gradient(0deg, rgba(95, 86, 74, 0.05) 0px, rgba(95, 86, 74, 0.05) 1px, transparent 1px, transparent 4px),
+    repeating-linear-gradient(90deg, rgba(95, 86, 74, 0.045) 0px, rgba(95, 86, 74, 0.045) 1px, transparent 1px, transparent 4px);
+}
+.tex-kraft {
+  background-color: #e6ddd0;
+  background-image:
+    radial-gradient(rgba(86, 64, 42, 0.09) 1px, transparent 0),
+    linear-gradient(135deg, rgba(255, 255, 255, 0.2) 0%, rgba(105, 76, 48, 0.08) 100%);
+  background-size: 11px 11px, 100% 100%;
+}
+.tex-grid {
+  background-color: #f9faf9;
+  background-image:
+    linear-gradient(to right, rgba(100, 110, 120, 0.14) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(100, 110, 120, 0.14) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+.tex-darkroom {
+  background-color: #151619;
+  background-image:
+    radial-gradient(rgba(255, 255, 255, 0.055) 0.8px, transparent 0),
+    radial-gradient(circle at 28% 20%, rgba(160, 175, 190, 0.09), transparent 55%);
+  background-size: 12px 12px, 100% 100%;
+}
+
+/* 11 Editorial Photo Frames */
+.frame-museum {
+  background: #faf9f5;
+  padding: 8px;
+  box-shadow: 0 10px 24px -10px rgba(15, 18, 24, 0.22), 0 1px 2px rgba(15, 18, 24, 0.08);
+  border: 1px solid rgba(15, 18, 24, 0.08);
+}
+.frame-museum > div { box-shadow: inset 0 0 0 1px rgba(15, 18, 24, 0.12); }
+.frame-polaroid {
+  background: #fdfdfb;
+  padding: 5px 5px 17px 5px;
+  box-shadow: 0 12px 26px -10px rgba(15, 18, 24, 0.24);
+  border: 1px solid rgba(15, 18, 24, 0.06);
+  border-radius: 1px;
+}
+.frame-washi {
+  position: relative;
+  background: #fdfdfb;
+  padding: 5px;
+  box-shadow: 0 10px 22px -10px rgba(15, 18, 24, 0.22);
+}
+.frame-washi::before {
+  content: "";
+  position: absolute;
+  top: -6px;
+  left: 50%;
+  transform: translateX(-50%) rotate(-2.5deg);
+  width: 38px;
+  height: 12px;
+  z-index: 15;
+  pointer-events: none;
+  background: rgba(235, 230, 218, 0.72);
+  border-left: 1px dashed rgba(120, 110, 96, 0.22);
+  border-right: 1px dashed rgba(120, 110, 96, 0.22);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+.frame-film {
+  background: #121316;
+  padding: 8px 5px 12px 5px;
+  box-shadow: 0 12px 24px -8px rgba(0, 0, 0, 0.36);
+  position: relative;
+  border-top: 3px dashed rgba(255, 255, 255, 0.34);
+  border-bottom: 3px dashed rgba(255, 255, 255, 0.34);
+}
+.frame-film::after {
+  content: "PORTRA 400";
+  position: absolute;
+  bottom: 1.5px;
+  right: 5px;
+  font-size: 6px;
+  letter-spacing: 0.14em;
+  font-family: ui-monospace, monospace;
+  color: rgba(240, 210, 138, 0.78);
+  pointer-events: none;
+}
+.frame-arch {
+  border-radius: 999px 999px 3px 3px;
+  overflow: hidden;
+  padding: 4px;
+  background: rgba(250, 249, 245, 0.92);
+  border: 1px solid rgba(15, 18, 24, 0.14);
+  box-shadow: 0 10px 22px -10px rgba(15, 18, 24, 0.2);
+}
+.frame-arch > div { border-radius: 999px 999px 2px 2px; overflow: hidden; }
+.frame-oval {
+  border-radius: 50%;
+  overflow: hidden;
+  padding: 4px;
+  background: rgba(250, 249, 245, 0.94);
+  border: 1px solid rgba(24, 24, 27, 0.24);
+  box-shadow: 0 10px 22px -10px rgba(15, 18, 24, 0.18);
+}
+.frame-oval > div { border-radius: 50%; overflow: hidden; }
+.frame-double {
+  padding: 5px;
+  background: transparent;
+  border: 1px solid rgba(24, 24, 27, 0.42);
+  outline: 1px solid rgba(24, 24, 27, 0.18);
+  outline-offset: 2px;
+}
+.frame-stamp {
+  padding: 6px;
+  background: #faf9f6;
+  box-shadow: 0 8px 18px -6px rgba(15, 18, 24, 0.18);
+  border: 1.5px dashed rgba(24, 24, 27, 0.28);
+}
+.frame-glass {
+  padding: 5px;
+  background: rgba(255, 255, 255, 0.46);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.82);
+  box-shadow: 0 14px 26px -10px rgba(15, 18, 24, 0.2);
+  border-radius: 2px;
+}
+.frame-glass > div { border-radius: 1px; overflow: hidden; }
+.frame-color {
+  padding: 3px;
+  background: linear-gradient(135deg, #d8d4ca 0%, #9ea4a8 52%, #2b2d30 100%);
+  box-shadow: 0 8px 20px -8px rgba(15, 18, 24, 0.2);
+}
+
+/* =================================================================== */
+/* 13 HIGH-CRAFT CREATIVE CAPTION CARDS (z-40 ABOVE photos!)           */
+/* Patterned memos, shaped cutouts, 4 distinct bubbles, tickets, etc.  */
+/* =================================================================== */
+.caption-slot {
+  max-width: 100%;
+  min-width: 0;
+  pointer-events: none;
+  position: relative;
+  z-index: 40;
+}
+.caption-pill {
+  pointer-events: auto;
+  display: inline-block;
+  max-width: 100%;
+  max-height: 98px;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  white-space: pre-wrap;
+  position: relative;
+}
+.caption-pill::-webkit-scrollbar { width: 3px; }
+.caption-pill::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.3); border-radius: 99px; }
+
+/* --- 3 PATTERNED & SHAPED MEMO NOTES --- */
+/* 1. Grid Folded-Corner Memo with architectural red dot accent */
+.cap-memo-grid {
+  background-color: #fbf9f2;
+  background-image:
+    linear-gradient(to right, rgba(135, 128, 114, 0.14) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(135, 128, 114, 0.14) 1px, transparent 1px);
+  background-size: 10px 10px;
+  padding: 7px 11px 9px 10px;
+  border: 1px solid rgba(24, 24, 27, 0.16);
+  border-top: 3px solid #27272a;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%);
+  box-shadow: 0 8px 18px -6px rgba(15, 18, 24, 0.2);
+  text-align: left;
+  line-height: 1.48;
+}
+.cap-memo-grid::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 10px;
+  height: 10px;
+  background: linear-gradient(135deg, #dcd7ca 50%, transparent 50%);
+  pointer-events: none;
+}
+
+/* 2. Torn Paper Memo with jagged bottom edge & translucent top tape */
+.cap-memo-torn {
+  background-color: #f6f3ea;
+  background-image: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 15px,
+    rgba(120, 110, 96, 0.14) 15px,
+    rgba(120, 110, 96, 0.14) 16px
+  );
+  padding: 11px 11px 12px 11px;
+  border-left: 1px solid rgba(24, 24, 27, 0.08);
+  border-right: 1px solid rgba(24, 24, 27, 0.08);
+  clip-path: polygon(
+    0% 2%, 9% 0%, 22% 2.5%, 38% 0.5%, 54% 2%, 71% 0%, 86% 2%, 100% 0.5%,
+    100% 94%, 93% 100%, 84% 94%, 75% 99%, 66% 93%, 57% 100%, 48% 94%,
+    39% 99%, 29% 93%, 20% 100%, 11% 94%, 3% 99%, 0% 94%
+  );
+  filter: drop-shadow(0 5px 8px rgba(15, 18, 24, 0.16));
+  text-align: left;
+  line-height: 1.5;
+}
+
+/* 3. Paperclip Lined Journal Memo with micro header ticks */
+.cap-memo-clip {
+  background-color: #f9f8f4;
+  background-image: radial-gradient(rgba(24, 24, 27, 0.09) 0.9px, transparent 0.9px);
+  background-size: 8px 8px;
+  padding: 6px 10px 7px 14px;
+  border: 1px solid rgba(24, 24, 27, 0.24);
+  border-left: 3.5px solid #c9352b;
+  border-radius: 2px 6px 6px 2px;
+  box-shadow: 0 7px 16px -6px rgba(15, 18, 24, 0.18);
+  text-align: left;
+  line-height: 1.48;
+}
+
+/* --- 4 DISTINCT TRENDY SPEECH BUBBLES --- */
+/* 4. Japanese Popeye Editorial Bold-Border Offset Bubble */
+.cap-bubble-popeye {
+  background: #ffffff;
+  border: 1.5px solid #18181b;
+  border-radius: 12px 12px 12px 2px;
+  padding: 6px 11px;
+  box-shadow: 3px 3px 0px #18181b;
+  text-align: left;
+  line-height: 1.46;
+}
+
+/* 5. Organic Cloud / Wavy Hand-Drawn Editorial Bubble */
+.cap-bubble-cloud {
+  background: rgba(252, 251, 247, 0.97);
+  border: 1.5px solid #27272a;
+  border-radius: 22px 18px 24px 14px / 16px 22px 14px 20px;
+  padding: 7px 13px;
+  box-shadow:
+    0 0 0 2px rgba(252, 251, 247, 0.95),
+    0 0 0 3px rgba(39, 39, 42, 0.22),
+    0 8px 18px -6px rgba(15, 18, 24, 0.16);
+  text-align: center;
+  line-height: 1.46;
+}
+
+/* 6. Retro Y2K / Streetwear Mini OS Window Bubble */
+.cap-bubble-retro {
+  background: #f5f4f0;
+  border: 1.5px solid #18181b;
+  border-radius: 4px;
+  padding: 0;
+  box-shadow: 3px 3px 0px rgba(24, 24, 27, 0.85);
+  text-align: left;
+  line-height: 1.45;
+  overflow: hidden;
+}
+
+/* 7. Frosted Acrylic Glass Speech Bubble */
+.cap-bubble-glass {
+  background: rgba(255, 255, 255, 0.64);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.88);
+  border-radius: 16px 16px 16px 4px;
+  padding: 6px 11px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    0 10px 24px -8px rgba(15, 18, 24, 0.22);
+  text-align: left;
+  line-height: 1.48;
+}
+
+/* --- 6 EDITORIAL & TACTILE PUBLICATION CARDS --- */
+/* 8. Gallery Exhibition Plaque */
+.cap-plaque {
+  border-left: 1.5px solid currentColor;
+  padding: 2px 0 2px 8px;
+  line-height: 1.52;
+  text-align: left;
+}
+
+/* 9. Vintage Perforated Ticket Stub (notched sides + tear line) */
+.cap-ticket-stub {
+  background:
+    radial-gradient(circle at 0% 50%, transparent 5px, #f5f0e4 5.5px) left / 52% 100% no-repeat,
+    radial-gradient(circle at 100% 50%, transparent 5px, #f5f0e4 5.5px) right / 52% 100% no-repeat;
+  padding: 6px 13px;
+  filter: drop-shadow(0 5px 10px rgba(15, 18, 24, 0.16));
+  text-align: left;
+  line-height: 1.45;
+}
+
+/* 10. Perforated Postage Stamp Frame */
+.cap-stamp-post {
+  background: #fbfaf6;
+  padding: 7px 10px;
+  border: 2px dotted rgba(24, 24, 27, 0.42);
+  outline: 3px solid #fbfaf6;
+  box-shadow: 0 8px 18px -6px rgba(15, 18, 24, 0.22);
+  text-align: left;
+  line-height: 1.46;
+}
+
+/* 11. Swiss Index Box */
+.cap-swiss-index {
+  border: 1px solid currentColor;
+  background: rgba(252, 251, 248, 0.88);
+  backdrop-filter: blur(4px);
+  padding: 5px 8px;
+  line-height: 1.45;
+  text-align: left;
+}
+
+/* 12. Magazine Vertical Margin */
+.cap-vertical-margin {
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  max-height: 215px !important;
+  letter-spacing: 0.16em;
+  border-right: 1px solid currentColor;
+  padding-right: 5px;
+  line-height: 1.5;
+}
+
+/* 13. Direct Minimal Ink */
+.cap-direct-ink {
+  padding: 1px 2px;
+  line-height: 1.6;
+}
+
+/* Silver Metallic Foil Effect for Trendy Stickers */
+.sticker-silver-foil {
+  background: linear-gradient(125deg, #f3f4f6 0%, #c8cdd4 26%, #ffffff 48%, #9ca3af 74%, #e5e7eb 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.2),
+    0 4px 10px -2px rgba(15, 18, 24, 0.25);
+}
+
+.studio-panel-surface {
+  background: rgba(250, 248, 244, 0.96);
+  border: 1px solid #e3dcd0;
+  box-shadow: 0 14px 34px -14px rgba(58, 49, 36, 0.14);
+}
+
+.pill-glass {
+  background: rgba(255, 253, 249, 0.92);
+  backdrop-filter: blur(14px);
+  border: 1px solid #dfd8cb;
+  box-shadow: 0 8px 22px -10px rgba(58, 49, 36, 0.14);
+}
+
+/* Unified Harmonious Tactile UI States (Warm Ivory Elevated Selection & Soft Linen CTA) */
+.ui-sel-light {
+  background: #fffdf8;
+  border-color: #cbc1b0;
+  color: #2a241e;
+  font-weight: 600;
+  box-shadow:
+    0 5px 14px -4px rgba(62, 52, 38, 0.18),
+    0 1px 3px rgba(62, 52, 38, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+.ui-sel-dark {
+  background: #38332d;
+  border-color: #7c7060;
+  color: #fbf7f0;
+  font-weight: 600;
+  box-shadow:
+    0 6px 16px -4px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 250, 240, 0.1);
+}
+
+.ui-cta-light {
+  background: linear-gradient(180deg, #efe9dd 0%, #e5ddce 100%);
+  border: 1px solid #cbbda7;
+  color: #2c261f;
+  font-weight: 600;
+  box-shadow:
+    0 5px 14px -4px rgba(62, 52, 38, 0.2),
+    inset 0 1px 0 rgba(255, 253, 248, 0.85);
+}
+.ui-cta-light:hover {
+  background: linear-gradient(180deg, #f4efe4 0%, #eae2d4 100%);
+  border-color: #baa990;
+}
+
+.ui-cta-dark {
+  background: linear-gradient(180deg, #433d36 0%, #36302a 100%);
+  border: 1px solid #6b6052;
+  color: #faf6ef;
+  font-weight: 600;
+  box-shadow:
+    0 6px 16px -4px rgba(0, 0, 0, 0.48),
+    inset 0 1px 0 rgba(255, 248, 236, 0.12);
+}
+.ui-cta-dark:hover {
+  background: linear-gradient(180deg, #4e473f 0%, #3f3831 100%);
+  border-color: #827565;
+}
+
+input[type="range"] { accent-color: #8b7e6d; }
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-thumb { background: rgba(134, 122, 106, 0.32); border-radius: 999px; }
+
+/* Print / PDF Export Mode */
+.print-book-root { display: none; }
+
+@media print {
+  @page { size: A4 landscape; margin: 8mm; }
+  body {
+    background: #fff !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  .no-print { display: none !important; }
+  .print-book-root { display: block !important; }
+  .print-sheet {
+    page-break-after: always;
+    break-after: page;
+    width: 100%;
+    height: 190mm;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .print-sheet:last-child { page-break-after: auto; break-after: auto; }
+}
