@@ -1,5 +1,15 @@
 import { resolvePhotoSrc } from './colorAnalyzer';
 
+const FOCAL_META_CACHE = new Map();
+
+export function setCachedPhotoFocalMeta(url, meta) {
+  if (url && meta) FOCAL_META_CACHE.set(url, { ...meta, url });
+}
+
+export function getCachedPhotoFocalMeta(url) {
+  return url ? FOCAL_META_CACHE.get(url) || null : null;
+}
+
 function clamp(v, min, max) {
   return Math.max(min, Math.min(max, v));
 }
@@ -115,14 +125,45 @@ function detectSkinFaceCenter(img, aspect) {
 }
 
 /**
+ * Fast synchronous focal & orientation analysis from an already-decoded Image / Canvas / ImageBitmap.
+ * Runs in ~2ms with ZERO network traffic (ideal during client-side upload compression on mobile).
+ */
+export function detectFocalFromSource(source, width, height) {
+  const w = width || source?.naturalWidth || source?.width || 640;
+  const h = height || source?.naturalHeight || source?.height || 480;
+  const aspect = Number((w / Math.max(1, h)).toFixed(3));
+  const orientation = aspect < 0.88 ? 'portrait' : aspect > 1.18 ? 'landscape' : 'square';
+
+  const skinHit = detectSkinFaceCenter(source, aspect);
+  if (skinHit) {
+    return {
+      aspect,
+      orientation,
+      focalX: skinHit.focalX,
+      focalY: skinHit.focalY,
+      hasFace: true
+    };
+  }
+  const def = defaultFocalForAspect(aspect);
+  return {
+    aspect,
+    orientation,
+    focalX: def.focalX,
+    focalY: def.focalY,
+    hasFace: false
+  };
+}
+
+/**
  * Analyzes a single photo URL for orientation, aspect ratio, and face-safe focal coordinates.
- * Tier 1: Native browser FaceDetector API (when available)
- * Tier 2: Fast YCbCr skin-tone face region detector
- * Tier 3: Portrait upper-third photography rule
+ * Uses local upload-time cache first (0ms, zero network), then Tier 1 FaceDetector -> Tier 2 Skin -> Tier 3 Upper-Third.
  */
 export async function analyzePhotoFocalMeta(url) {
   const fallback = { url, aspect: 0.75, orientation: 'portrait', focalX: 50, focalY: 28, hasFace: false };
   if (!url || typeof document === 'undefined') return fallback;
+
+  const cached = FOCAL_META_CACHE.get(url);
+  if (cached) return cached;
 
   try {
     const resolved = resolvePhotoSrc(url);
@@ -153,9 +194,8 @@ export async function analyzePhotoFocalMeta(url) {
           }
           if (Number.isFinite(minX) && maxX > minX && maxY > minY) {
             const centerX = ((minX + maxX) / 2 / w) * 100;
-            // Bias slightly toward upper face / eyes (36% down from top of face box) so heads are never cut
             const targetY = ((minY + (maxY - minY) * 0.36) / h) * 100;
-            return {
+            const hit = {
               url,
               aspect,
               orientation,
@@ -163,6 +203,8 @@ export async function analyzePhotoFocalMeta(url) {
               focalY: Math.round(clamp(targetY, 12, 46)),
               hasFace: true
             };
+            FOCAL_META_CACHE.set(url, hit);
+            return hit;
           }
         }
       } catch {
@@ -170,29 +212,10 @@ export async function analyzePhotoFocalMeta(url) {
       }
     }
 
-    // Tier 2: Universal skin-tone face-zone heuristic
-    const skinHit = detectSkinFaceCenter(img, aspect);
-    if (skinHit) {
-      return {
-        url,
-        aspect,
-        orientation,
-        focalX: skinHit.focalX,
-        focalY: skinHit.focalY,
-        hasFace: true
-      };
-    }
-
-    // Tier 3: Orientation upper-third rule
-    const def = defaultFocalForAspect(aspect);
-    return {
-      url,
-      aspect,
-      orientation,
-      focalX: def.focalX,
-      focalY: def.focalY,
-      hasFace: false
-    };
+    // Tier 2 & 3: Universal skin-tone face-zone heuristic + upper-third fallback
+    const local = { url, ...detectFocalFromSource(img, w, h) };
+    FOCAL_META_CACHE.set(url, local);
+    return local;
   } catch {
     return fallback;
   }

@@ -8,7 +8,8 @@ import {
 } from '../data/bookThemes';
 import { api } from '../utils/api';
 import { SAMPLE_KEYS, resolvePhotoSrc } from '../utils/colorAnalyzer';
-import { analyzePhotosFocalMetaBatch } from '../utils/focalDetector';
+import { compressImageToBlob } from '../utils/imageCompress';
+import { analyzePhotosFocalMetaBatch, setCachedPhotoFocalMeta } from '../utils/focalDetector';
 
 const MAX_LAZY_PHOTOS = 36;
 
@@ -107,6 +108,20 @@ export default function LazyBookModal({ open, onClose, onCreatedBook, onToast })
   const [creating, setCreating] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const sessionUploadsRef = useRef(new Set());
+  const previewUrlsRef = useRef(new Set());
+
+  const revokeAllPreviews = () => {
+    previewUrlsRef.current.forEach((u) => {
+      try {
+        URL.revokeObjectURL(u);
+      } catch {
+        // ignore
+      }
+    });
+    previewUrlsRef.current.clear();
+  };
+
+  useEffect(() => () => revokeAllPreviews(), []);
 
   const cleanupDraftUrls = (urls) => {
     const targets = (urls || []).filter((u) => sessionUploadsRef.current.has(u));
@@ -117,12 +132,14 @@ export default function LazyBookModal({ open, onClose, onCreatedBook, onToast })
 
   const handleCloseModal = () => {
     if (uploading || creating) return;
+    revokeAllPreviews();
     cleanupDraftUrls(Array.from(sessionUploadsRef.current));
     onClose();
   };
 
   useEffect(() => {
     if (open) {
+      revokeAllPreviews();
       sessionUploadsRef.current = new Set();
       setPhotos([]);
       setCoverIdx(0);
@@ -144,7 +161,7 @@ export default function LazyBookModal({ open, onClose, onCreatedBook, onToast })
   const selectedDecor = DECOR_MODES.find((m) => m.id === decorMode) || DECOR_MODES[0];
   const remain = Math.max(0, MAX_LAZY_PHOTOS - photos.length);
 
-  // Parallel client-side WebP compression & upload with concurrency = 3
+  // Pipelined mobile-fast compression (2x CPU-safe) + parallel network upload (5x) with instant local thumbnails
   const handleFiles = async (fileList) => {
     const files = Array.from(fileList || []).filter((f) => f.type.startsWith('image/'));
     if (!files.length) return;
@@ -160,20 +177,70 @@ export default function LazyBookModal({ open, onClose, onCreatedBook, onToast })
     setUploading(true);
     setUploadProgress({ done: 0, total: picked.length });
 
-    const results = new Array(picked.length).fill(null);
     let nextIdx = 0;
     let doneCount = 0;
     let failCount = 0;
 
+    // Limit heavy canvas decodes to 2 at a time (prevents mobile Safari/Android OOM) while allowing 5 concurrent HTTP uploads
+    let activeCompresses = 0;
+    const compressWaiters = [];
+    const acquireCompressSlot = () =>
+      new Promise((resolve) => {
+        if (activeCompresses < 2) {
+          activeCompresses += 1;
+          resolve();
+        } else {
+          compressWaiters.push(resolve);
+        }
+      });
+    const releaseCompressSlot = () => {
+      activeCompresses -= 1;
+      const next = compressWaiters.shift();
+      if (next) {
+        activeCompresses += 1;
+        next();
+      }
+    };
+
     const worker = async () => {
       while (nextIdx < picked.length) {
         const current = nextIdx++;
+        const file = picked[current];
+        let compressed = null;
         try {
-          const res = await api.uploadImageFile(picked[current]);
-          results[current] = {
+          await acquireCompressSlot();
+          try {
+            compressed = await compressImageToBlob(file);
+          } finally {
+            releaseCompressSlot();
+          }
+
+          const res = await fetch('/api/uploads', {
+            method: 'POST',
+            credentials: 'include',
+            headers: { 'Content-Type': compressed.mime },
+            body: compressed.blob
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data.url) throw new Error(data.error || '上传失败');
+
+          if (compressed.focalMeta) {
+            setCachedPhotoFocalMeta(data.url, compressed.focalMeta);
+          }
+          const previewUrl = URL.createObjectURL(compressed.blob);
+          previewUrlsRef.current.add(previewUrl);
+          if (data.url.startsWith('/uploads/')) {
+            sessionUploadsRef.current.add(data.url);
+          }
+
+          const item = {
             id: `lp_${Date.now()}_${current}_${Math.random().toString(36).slice(2, 6)}`,
-            url: res.url
+            url: data.url,
+            previewUrl,
+            focalMeta: compressed.focalMeta || null
           };
+          // Stream each finished photo straight into thumbnail grid with 0ms local preview!
+          setPhotos((prev) => [...prev, item].slice(0, MAX_LAZY_PHOTOS));
         } catch {
           failCount += 1;
         } finally {
@@ -183,16 +250,9 @@ export default function LazyBookModal({ open, onClose, onCreatedBook, onToast })
       }
     };
 
-    const concurrency = Math.min(3, picked.length);
+    const concurrency = Math.min(5, picked.length);
     await Promise.all(Array.from({ length: concurrency }, () => worker()));
 
-    const succeeded = results.filter(Boolean);
-    if (succeeded.length) {
-      succeeded.forEach((item) => {
-        if (item.url?.startsWith('/uploads/')) sessionUploadsRef.current.add(item.url);
-      });
-      setPhotos((prev) => [...prev, ...succeeded].slice(0, MAX_LAZY_PHOTOS));
-    }
     if (failCount > 0) {
       onToast?.(`${failCount} 张图片上传失败，其余已导入`);
     }
@@ -224,6 +284,14 @@ export default function LazyBookModal({ open, onClose, onCreatedBook, onToast })
 
   const removePhoto = (idx) => {
     const target = photos[idx];
+    if (target?.previewUrl) {
+      previewUrlsRef.current.delete(target.previewUrl);
+      try {
+        URL.revokeObjectURL(target.previewUrl);
+      } catch {
+        // ignore
+      }
+    }
     if (target?.url) {
       cleanupDraftUrls([target.url]);
     }
@@ -242,7 +310,16 @@ export default function LazyBookModal({ open, onClose, onCreatedBook, onToast })
       const safeCoverIdx = Math.min(coverIdx, photos.length - 1);
       const urls = photos.map((p) => p.url);
       const usedUrls = new Set(urls);
-      const photoMetaMap = await analyzePhotosFocalMetaBatch(urls);
+      // Use locally computed focal metadata immediately (0ms network!); only probe any missing (e.g. sample) URLs
+      const photoMetaMap = {};
+      const missingUrls = [];
+      for (const p of photos) {
+        if (p.focalMeta) photoMetaMap[p.url] = { ...p.focalMeta, url: p.url };
+        else missingUrls.push(p.url);
+      }
+      if (missingUrls.length) {
+        Object.assign(photoMetaMap, await analyzePhotosFocalMetaBatch(missingUrls));
+      }
       const payload = generateLazyBookPayload({
         themeId,
         photoUrls: urls,
@@ -258,6 +335,7 @@ export default function LazyBookModal({ open, onClose, onCreatedBook, onToast })
       const unused = Array.from(sessionUploadsRef.current).filter((u) => !usedUrls.has(u));
       if (unused.length) api.cleanupUploads(unused).catch(() => {});
       sessionUploadsRef.current.clear();
+      revokeAllPreviews();
       onCreatedBook(res.book);
     } catch (err) {
       onToast?.(err.message || '一键成书失败，请重试');
@@ -403,9 +481,11 @@ export default function LazyBookModal({ open, onClose, onCreatedBook, onToast })
                         }`}
                       >
                         <img
-                          src={resolvePhotoSrc(p.url)}
+                          src={p.previewUrl || resolvePhotoSrc(p.url)}
                           alt={`p-${idx + 1}`}
-                          className="w-full h-full object-cover"
+                          loading="lazy"
+                          decoding="async"
+                          className="w-full h-full object-cover object-[50%_26%]"
                         />
                         <span className="absolute top-1 left-1 px-1 py-0.5 leading-none rounded bg-black/55 text-white f-mono text-[9px]">
                           {String(idx + 1).padStart(2, '0')}

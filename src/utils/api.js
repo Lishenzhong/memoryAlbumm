@@ -1,4 +1,5 @@
 import { compressImageToBlob, dataUrlToCompressedBlob } from './imageCompress';
+import { setCachedPhotoFocalMeta } from './focalDetector';
 
 async function request(path, options = {}) {
   const res = await fetch(path, {
@@ -58,14 +59,18 @@ export const api = {
     });
   },
 
-  // Upload local image File -> auto high-res WebP compression + fast binary upload
-  uploadImageFile: async (file) => {
-    const { blob, mime } = await compressImageToBlob(file);
-    return request('/api/uploads', {
+  // Upload local image File -> fast mobile-friendly compression + local focal cache + binary upload
+  uploadImageFile: async (file, options = {}) => {
+    const { blob, mime, focalMeta } = await compressImageToBlob(file, options);
+    const res = await request('/api/uploads', {
       method: 'POST',
       headers: { 'Content-Type': mime },
       body: blob
     });
+    if (res?.url && focalMeta) {
+      setCachedPhotoFocalMeta(res.url, focalMeta);
+    }
+    return { ...res, focalMeta, compressedBlob: blob };
   },
 
   // Clean up abandoned/removed draft upload files immediately on server / R2
