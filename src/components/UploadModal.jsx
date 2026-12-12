@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { ArrowUp, ArrowDown, Trash2, Upload, Sparkles } from 'lucide-react';
 import { api } from '../utils/api';
+import { analyzePhotosFocalMetaBatch } from '../utils/focalDetector';
 import {
   SAMPLE_KEYS,
   createPhotoItem,
@@ -124,9 +125,20 @@ export default function UploadModal({ open, side, initialPhotos, onClose, onGene
     if (!items.length || generating) return;
     setGenerating(true);
     try {
-      const photos = items.slice(0, 7);
-      const usedUrls = new Set(photos.map((p) => p.img));
-      const analysis = await analyzePhotosAndSuggestColor(photos.map((p) => p.img));
+      const rawPhotos = items.slice(0, 7);
+      const usedUrls = new Set(rawPhotos.map((p) => p.img));
+      const [analysis, focalMap] = await Promise.all([
+        analyzePhotosAndSuggestColor(rawPhotos.map((p) => p.img)),
+        analyzePhotosFocalMetaBatch(rawPhotos.map((p) => p.img))
+      ]);
+      const photos = rawPhotos.map((ph) => {
+        const isDefaultFocal = (ph.focalX ?? 50) === 50 && (ph.focalY ?? 50) === 50;
+        const m = focalMap[ph.img];
+        if (isDefaultFocal && m) {
+          return { ...ph, focalX: m.focalX, focalY: m.focalY };
+        }
+        return ph;
+      });
       const tpl = recommendTemplateForPhotos(photos.length, analysis.orientation);
       const unused = Array.from(sessionUploadsRef.current).filter((u) => !usedUrls.has(u));
       if (unused.length) api.cleanupUploads(unused).catch(() => {});

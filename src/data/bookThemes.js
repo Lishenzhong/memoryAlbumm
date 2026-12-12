@@ -1041,6 +1041,17 @@ function createStickerAllocator(pool, rng) {
  * Ensures no two consecutive pages or facing spread pages pick the same template
  * whenever alternatives exist.
  */
+const WIDE_RIBBON_TEMPLATES = new Set([
+  'lazy-film-strip',
+  'lazy-film-horizontal',
+  'lazy-couple-cinema',
+  'lazy-couple-panoramic',
+  'lazy-journal-strip',
+  'lazy-vivid-strip',
+  'lazy-y2k-strip',
+  'film-triptych'
+]);
+
 function createTemplatePicker(templatesByCount, rng) {
   const decks = {};
   const cursors = {};
@@ -1055,17 +1066,20 @@ function createTemplatePicker(templatesByCount, rng) {
     return decks[count];
   };
 
-  return (count, prevPageTpl, facingPageTpl) => {
+  return (count, prevPageTpl, facingPageTpl, preferPortraitSafe = false) => {
     const candidates = templatesByCount[count] || templatesByCount[1] || [];
     if (candidates.length <= 1) return candidates[0];
 
     const deck = ensureDeck(count);
     const avoid = new Set([prevPageTpl, facingPageTpl].filter(Boolean));
+    const hasPortraitSafeOption =
+      preferPortraitSafe && candidates.some((t) => !WIDE_RIBBON_TEMPLATES.has(t));
+    const isAllowed = (tpl) => !hasPortraitSafeOption || !WIDE_RIBBON_TEMPLATES.has(tpl);
 
-    // Prefer an unused-in-book template that also avoids adjacent/facing repeat
+    // Prefer an unused-in-book, portrait-safe template that also avoids adjacent/facing repeat
     for (let i = cursors[count]; i < deck.length; i += 1) {
       const tpl = deck[i];
-      if (!avoid.has(tpl) && !usedInBook.has(tpl)) {
+      if (!avoid.has(tpl) && !usedInBook.has(tpl) && isAllowed(tpl)) {
         [deck[cursors[count]], deck[i]] = [deck[i], deck[cursors[count]]];
         cursors[count] += 1;
         usedInBook.add(tpl);
@@ -1073,10 +1087,10 @@ function createTemplatePicker(templatesByCount, rng) {
       }
     }
 
-    // Next, any template in current shuffled deck that avoids adjacent/facing repeat
+    // Next, any portrait-safe template in current shuffled deck that avoids adjacent/facing repeat
     for (let i = cursors[count]; i < deck.length; i += 1) {
       const tpl = deck[i];
-      if (!avoid.has(tpl)) {
+      if (!avoid.has(tpl) && isAllowed(tpl)) {
         [deck[cursors[count]], deck[i]] = [deck[i], deck[cursors[count]]];
         cursors[count] += 1;
         usedInBook.add(tpl);
@@ -1084,9 +1098,13 @@ function createTemplatePicker(templatesByCount, rng) {
       }
     }
 
-    // Reshuffle full candidate pool excluding adjacent/facing
+    // Reshuffle full candidate pool preferring portrait-safe + excluding adjacent/facing
     const fresh = shuffleWithRng(candidates, rng);
-    const picked = fresh.find((t) => !avoid.has(t)) || fresh[0];
+    const picked =
+      fresh.find((t) => !avoid.has(t) && isAllowed(t)) ||
+      fresh.find((t) => isAllowed(t)) ||
+      fresh.find((t) => !avoid.has(t)) ||
+      fresh[0];
     usedInBook.add(picked);
     return picked;
   };
@@ -1164,6 +1182,7 @@ function paginatePhotosForTheme(photoUrls, rhythm = [1, 2, 3, 1, 2, 4]) {
 export function generateLazyBookPayload({
   themeId,
   photoUrls,
+  photoMetaMap = {},
   coverImg,
   title,
   sub,
@@ -1205,20 +1224,28 @@ export function generateLazyBookPayload({
     const isRightPage = pageIdx % 2 === 1;
     const facingTemplate = isRightPage ? builtTemplates[pageIdx - 1] : null;
 
-    const templateId = pickTemplate(count, prevPageTemplate, facingTemplate);
+    const preferPortraitSafe = groupUrls.some((url) => {
+      const m = photoMetaMap?.[url];
+      return m ? m.orientation === 'portrait' || m.hasFace : false;
+    });
+
+    const templateId = pickTemplate(count, prevPageTemplate, facingTemplate, preferPortraitSafe);
     prevPageTemplate = templateId;
     builtTemplates.push(templateId);
 
     const surface = theme.pages[(pageIdx + surfaceOffset) % theme.pages.length];
 
-    // Strict constraint: photo caption is ALWAYS empty string ''
-    const photos = groupUrls.map((url) =>
-      createPhotoItem(url, '', {
+    // Strict constraint: photo caption is ALWAYS empty string ''; apply face-safe focal coordinates
+    const photos = groupUrls.map((url) => {
+      const m = photoMetaMap?.[url];
+      return createPhotoItem(url, '', {
         border: 'default',
         tilt: null,
-        cardScale: 100
-      })
-    );
+        cardScale: 100,
+        focalX: m?.focalX ?? 50,
+        focalY: m?.focalY ?? 28
+      });
+    });
 
     // Build non-repeating, template-aware margin-safe decorative stickers
     const stickers = [];
@@ -1521,10 +1548,15 @@ export function generateCohesivePageForBook({
   if (nextSpread?.right?.templateId) avoidTemplates.add(nextSpread.right.templateId);
 
   const shuffledTemplates = shuffleWithRng(rawCandidates, rng);
+  const preferPortraitSafe = photos.some((ph) => (ph?.focalY ?? 50) <= 36);
+  const portraitSafePool = preferPortraitSafe
+    ? shuffledTemplates.filter((t) => !WIDE_RIBBON_TEMPLATES.has(t))
+    : shuffledTemplates;
+  const activePoolTemplates = portraitSafePool.length ? portraitSafePool : shuffledTemplates;
   const templateId =
-    shuffledTemplates.find((t) => !avoidTemplates.has(t)) ||
-    shuffledTemplates.find((t) => t !== facingPage?.templateId && (!forceRestyle || t !== currentPage?.templateId)) ||
-    shuffledTemplates[0];
+    activePoolTemplates.find((t) => !avoidTemplates.has(t)) ||
+    activePoolTemplates.find((t) => t !== facingPage?.templateId && (!forceRestyle || t !== currentPage?.templateId)) ||
+    activePoolTemplates[0];
 
   // 2. Choose a cohesive paper surface that contrasts naturally with the facing page
   const shuffledSurfaces = shuffleWithRng(theme.pages, rng);

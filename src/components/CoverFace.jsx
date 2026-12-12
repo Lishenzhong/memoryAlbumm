@@ -15,7 +15,7 @@ export default function CoverFace({ book, size = 'full', flatCorners = false }) 
           <div className="flex justify-between items-start gap-2">
             <span className="text-[9px] f-mono opacity-60 truncate">{book.sub}</span>
             <div className="w-[46%] aspect-[3/4] overflow-hidden shadow-sm shrink-0">
-              <img src={imgSrc} alt={book.title} className="w-full h-full object-cover" />
+              <img src={imgSrc} alt={book.title} className="w-full h-full object-cover object-[50%_26%]" />
             </div>
           </div>
           <div className="f-serif text-base font-bold tracking-wider truncate">{book.title}</div>
@@ -30,7 +30,7 @@ export default function CoverFace({ book, size = 'full', flatCorners = false }) 
         >
           <span className="text-[9px] f-mono opacity-55">EDITION</span>
           <div className="w-[62%] aspect-[3/3.6] rounded-t-full overflow-hidden p-1 bg-white shadow">
-            <img src={imgSrc} alt={book.title} className="w-full h-full object-cover rounded-t-full" />
+            <img src={imgSrc} alt={book.title} className="w-full h-full object-cover object-[50%_26%] rounded-t-full" />
           </div>
           <div className="w-full min-w-0">
             <div className="f-serif font-bold text-sm tracking-widest truncate">{book.title}</div>
@@ -41,7 +41,7 @@ export default function CoverFace({ book, size = 'full', flatCorners = false }) 
     }
     return (
       <div className="relative w-full h-full p-4 pl-6 flex flex-col justify-between overflow-hidden" style={{ color: txt }}>
-        <img src={imgSrc} alt={book.title} className="absolute inset-0 w-full h-full object-cover" />
+        <img src={imgSrc} alt={book.title} className="absolute inset-0 w-full h-full object-cover object-[50%_26%]" />
         <div
           className="absolute inset-0"
           style={{ background: `linear-gradient(180deg, ${bgTop} 0%, transparent 45%, ${bgBot} 100%)` }}
@@ -64,7 +64,7 @@ export default function CoverFace({ book, size = 'full', flatCorners = false }) 
         <div className="flex items-start justify-between gap-4">
           <div className="text-xs f-mono opacity-65 pt-1 break-words">{book.sub}</div>
           <div className="w-[48%] aspect-[3/4] overflow-hidden shadow-md border border-black/10 shrink-0">
-            <img src={imgSrc} alt={book.title} className="w-full h-full object-cover" />
+            <img src={imgSrc} alt={book.title} className="w-full h-full object-cover object-[50%_26%]" />
           </div>
         </div>
         <div className="space-y-2 pb-1">
@@ -88,7 +88,7 @@ export default function CoverFace({ book, size = 'full', flatCorners = false }) 
         </div>
         <div className="my-auto flex flex-col items-center gap-4">
           <div className="w-[62%] aspect-[3/3.6] rounded-t-full p-1.5 bg-white shadow-lg overflow-hidden">
-            <img src={imgSrc} alt={book.title} className="w-full h-full object-cover rounded-t-full" />
+            <img src={imgSrc} alt={book.title} className="w-full h-full object-cover object-[50%_26%] rounded-t-full" />
           </div>
           <h2 className="f-serif text-2xl font-bold tracking-[0.18em] text-center break-words">{book.title}</h2>
         </div>
@@ -102,7 +102,7 @@ export default function CoverFace({ book, size = 'full', flatCorners = false }) 
       className={`relative z-10 w-full h-full ${padCls} ${cornerCls} overflow-hidden flex flex-col justify-between`}
       style={{ background: bg, color: txt }}
     >
-      <img src={imgSrc} alt={book.title} className="absolute inset-0 w-full h-full object-cover z-0" />
+      <img src={imgSrc} alt={book.title} className="absolute inset-0 w-full h-full object-cover object-[50%_26%] z-0" />
       <div
         className="absolute inset-0 z-0"
         style={{ background: `linear-gradient(180deg, ${bgTop} 0%, transparent 42%, ${bgBot} 100%)` }}

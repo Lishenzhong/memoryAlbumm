@@ -8,6 +8,7 @@ import {
 } from '../data/bookThemes';
 import { api } from '../utils/api';
 import { SAMPLE_KEYS, resolvePhotoSrc } from '../utils/colorAnalyzer';
+import { analyzePhotosFocalMetaBatch } from '../utils/focalDetector';
 
 const MAX_LAZY_PHOTOS = 36;
 
@@ -239,10 +240,13 @@ export default function LazyBookModal({ open, onClose, onCreatedBook, onToast })
     setCreating(true);
     try {
       const safeCoverIdx = Math.min(coverIdx, photos.length - 1);
-      const usedUrls = new Set(photos.map((p) => p.url));
+      const urls = photos.map((p) => p.url);
+      const usedUrls = new Set(urls);
+      const photoMetaMap = await analyzePhotosFocalMetaBatch(urls);
       const payload = generateLazyBookPayload({
         themeId,
-        photoUrls: photos.map((p) => p.url),
+        photoUrls: urls,
+        photoMetaMap,
         coverImg: photos[safeCoverIdx]?.url || photos[0].url,
         title,
         sub,
