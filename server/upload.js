@@ -59,6 +59,24 @@ export function saveBinaryImage(buffer, contentType) {
   return { url: `/uploads/${filename}`, filename, size: buffer.length, mime };
 }
 
+export function deleteUploadedFile(filename) {
+  const rawName = String(filename || '');
+  const safeName = path.basename(rawName);
+  if (!safeName || safeName !== rawName || !/^[a-zA-Z0-9._-]+$/.test(safeName)) {
+    return false;
+  }
+  const fullPath = path.join(UPLOADS_DIR, safeName);
+  try {
+    if (fs.existsSync(fullPath)) {
+      fs.unlinkSync(fullPath);
+      return true;
+    }
+  } catch {
+    // ignore unlink race
+  }
+  return false;
+}
+
 export function serveUploadedFile(req, res, pathname) {
   const rawName = decodeURIComponent(pathname.replace(/^\/uploads\//, ''));
   const safeName = path.basename(rawName);

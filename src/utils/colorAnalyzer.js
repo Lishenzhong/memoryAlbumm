@@ -1,4 +1,4 @@
-import { TEMPLATES, getTemplatesForCount } from '../data/presets';
+import { TEMPLATES, getTemplatesForCount } from '../data/presets.js';
 
 export function hexToHsl(hex) {
   if (!hex || !hex.startsWith('#') || hex.length < 7) return [0, 0, 100];

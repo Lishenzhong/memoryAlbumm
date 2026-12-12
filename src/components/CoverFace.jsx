@@ -1,7 +1,7 @@
 import React from 'react';
 import { applyColorDepth, isColorDark, resolvePhotoSrc } from '../utils/colorAnalyzer';
 
-export default function CoverFace({ book, size = 'full' }) {
+export default function CoverFace({ book, size = 'full', flatCorners = false }) {
   const bg = applyColorDepth(book.coverBg, book.coverDepth || 0);
   const bgTop = applyColorDepth(book.coverBg, book.coverDepth || 0, 0.72);
   const bgBot = applyColorDepth(book.coverBg, book.coverDepth || 0, 0.94);
@@ -52,11 +52,13 @@ export default function CoverFace({ book, size = 'full' }) {
     );
   }
 
-  // Full size cover face
+  // Full size cover face (symmetric p-7 for flat print PDF, pl-9 on-screen to clear 3D spine crease)
+  const cornerCls = flatCorners ? '' : 'rounded-[6px]';
+  const padCls = flatCorners ? 'p-7' : 'p-7 pl-9';
   if (book.coverLayout === 'corner') {
     return (
       <div
-        className="relative z-10 w-full h-full p-7 pl-9 rounded-[6px] overflow-hidden flex flex-col justify-between"
+        className={`relative z-10 w-full h-full ${padCls} ${cornerCls} overflow-hidden flex flex-col justify-between`}
         style={{ background: bg, color: txt }}
       >
         <div className="flex items-start justify-between gap-4">
@@ -77,7 +79,7 @@ export default function CoverFace({ book, size = 'full' }) {
   if (book.coverLayout === 'center') {
     return (
       <div
-        className="relative z-10 w-full h-full p-7 pl-9 rounded-[6px] overflow-hidden flex flex-col justify-between"
+        className={`relative z-10 w-full h-full ${padCls} ${cornerCls} overflow-hidden flex flex-col justify-between`}
         style={{ background: bg, color: txt }}
       >
         <div className="flex justify-between text-xs f-mono opacity-60">
@@ -90,14 +92,14 @@ export default function CoverFace({ book, size = 'full' }) {
           </div>
           <h2 className="f-serif text-2xl font-bold tracking-[0.18em] text-center break-words">{book.title}</h2>
         </div>
-        <div className="text-center text-[10px] f-mono opacity-45 tracking-[0.24em]">FLIPZINE</div>
+        <div className="text-center text-[10px] f-mono opacity-45 tracking-[0.18em]">memoryAlbumm</div>
       </div>
     );
   }
 
   return (
     <div
-      className="relative z-10 w-full h-full p-7 pl-9 rounded-[6px] overflow-hidden flex flex-col justify-between"
+      className={`relative z-10 w-full h-full ${padCls} ${cornerCls} overflow-hidden flex flex-col justify-between`}
       style={{ background: bg, color: txt }}
     >
       <img src={imgSrc} alt={book.title} className="absolute inset-0 w-full h-full object-cover z-0" />
@@ -107,7 +109,7 @@ export default function CoverFace({ book, size = 'full' }) {
       />
       <div className="relative z-10 flex justify-between text-xs f-mono font-semibold">
         <span>{book.sub}</span>
-        <span>ZINE</span>
+        <span>EDITION</span>
       </div>
       <div className="relative z-10">
         <h2 className="f-serif text-3xl font-bold tracking-[0.12em] break-words">{book.title}</h2>

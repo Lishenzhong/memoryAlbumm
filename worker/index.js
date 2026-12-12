@@ -1,6 +1,8 @@
 const SESSION_COOKIE_NAME = 'zine_session';
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 const MAX_IMAGE_BYTES = 15 * 1024 * 1024; // 15 MB
+const ORPHAN_GRACE_MS = 10 * 60 * 1000; // 10 min Undo grace window
+const DRAFT_TTL_MS = 30 * 60 * 1000;    // 30 min abandoned draft TTL
 
 const MIME_TO_EXT = {
   'image/jpeg': 'jpg',
@@ -210,19 +212,243 @@ async function createSession(db, userId) {
   return token;
 }
 
-async function areFriends(db, userIdA, userIdB) {
-  if (!userIdA || !userIdB) return false;
-  if (userIdA === userIdB) return true;
+async function getBookPermission(db, viewerId, ownerId) {
+  if (!viewerId || !ownerId) return 'none';
+  if (viewerId === ownerId) return 'owner';
   const row = await db
     .prepare(
-      `SELECT 1 FROM friend_requests
+      `SELECT from_user_id, to_user_id, from_perm, to_perm
+       FROM friend_requests
        WHERE status = 'accepted'
          AND ((from_user_id = ? AND to_user_id = ?) OR (from_user_id = ? AND to_user_id = ?))
        LIMIT 1`
     )
-    .bind(userIdA, userIdB, userIdB, userIdA)
+    .bind(ownerId, viewerId, viewerId, ownerId)
     .first();
-  return Boolean(row);
+  if (!row) return 'none';
+  const perm = row.from_user_id === ownerId ? row.from_perm : row.to_perm;
+  return perm === 'edit' ? 'edit' : 'read';
+}
+
+async function areFriends(db, userIdA, userIdB) {
+  if (!userIdA || !userIdB) return false;
+  if (userIdA === userIdB) return true;
+  return (await getBookPermission(db, userIdA, userIdB)) !== 'none';
+}
+
+// =========================================================================
+// SAFE, UNDO-FRIENDLY REFERENCE-COUNTED D1 + R2 UPLOAD ASSET STORAGE GC
+// =========================================================================
+export function extractUploadFilename(value) {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  if (!trimmed.startsWith('/uploads/')) return null;
+  const raw = trimmed.slice('/uploads/'.length).split(/[?#]/)[0];
+  if (!raw || raw.includes('/') || raw.includes('\\') || raw === '.' || raw === '..') return null;
+  if (!/^[a-zA-Z0-9._-]+$/.test(raw)) return null;
+  return raw;
+}
+
+export function extractBookUploadFilenames(coverImg, spreadsJsonOrArray) {
+  const files = new Set();
+  const addVal = (v) => {
+    const f = extractUploadFilename(v);
+    if (f) files.add(f);
+  };
+  addVal(coverImg);
+
+  let spreads = spreadsJsonOrArray;
+  if (typeof spreads === 'string') {
+    try {
+      spreads = JSON.parse(spreads);
+    } catch {
+      spreads = [];
+    }
+  }
+  if (Array.isArray(spreads)) {
+    for (const sp of spreads) {
+      if (!sp || typeof sp !== 'object') continue;
+      for (const side of ['left', 'right']) {
+        const page = sp[side];
+        if (!page || typeof page !== 'object') continue;
+        if (Array.isArray(page.photos)) {
+          for (const ph of page.photos) {
+            if (!ph || typeof ph !== 'object') continue;
+            addVal(ph.img);
+            addVal(ph.origImg);
+          }
+        }
+      }
+    }
+  }
+  return files;
+}
+
+async function isFilenameReferencedByBooks(db, filename) {
+  if (!filename) return false;
+  const likePattern = `%${filename}%`;
+  const { results = [] } = await db
+    .prepare('SELECT cover_img, spreads_json FROM books WHERE cover_img LIKE ? OR spreads_json LIKE ?')
+    .bind(likePattern, likePattern)
+    .all();
+  for (const row of results) {
+    if (extractBookUploadFilenames(row.cover_img, row.spreads_json).has(filename)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+async function deleteR2Keys(bucket, filenames) {
+  if (!bucket || !filenames.length) return;
+  await Promise.all(
+    filenames.map(async (key) => {
+      try {
+        await bucket.delete(key);
+      } catch {
+        // ignore individual R2 delete errors
+      }
+    })
+  );
+}
+
+async function registerUploadedAsset(db, filename, userId, nowIso) {
+  try {
+    await db
+      .prepare(
+        `INSERT OR REPLACE INTO upload_assets (filename, user_id, created_at, orphaned_at)
+         VALUES (?, ?, ?, NULL)`
+      )
+      .bind(filename, userId, nowIso)
+      .run();
+  } catch {
+    // tolerant if migration 0003 hasn't been applied yet
+  }
+}
+
+async function markAssetsAttached(db, filenames) {
+  if (!filenames || !filenames.size) return;
+  try {
+    for (const filename of filenames) {
+      await db.prepare('UPDATE upload_assets SET orphaned_at = NULL WHERE filename = ?').bind(filename).run();
+    }
+  } catch {
+    // tolerant if migration 0003 hasn't been applied yet
+  }
+}
+
+async function reconcileBookUpdateAssets(db, ownerUserId, prevFilenames, nextFilenames, nowIso) {
+  await markAssetsAttached(db, nextFilenames);
+  for (const filename of prevFilenames) {
+    if (nextFilenames.has(filename)) continue;
+    if (await isFilenameReferencedByBooks(db, filename)) continue;
+    try {
+      const existing = await db.prepare('SELECT filename FROM upload_assets WHERE filename = ?').bind(filename).first();
+      if (existing) {
+        await db.prepare('UPDATE upload_assets SET orphaned_at = ? WHERE filename = ?').bind(nowIso, filename).run();
+      } else if (ownerUserId) {
+        await db
+          .prepare(
+            `INSERT OR IGNORE INTO upload_assets (filename, user_id, created_at, orphaned_at)
+             VALUES (?, ?, ?, ?)`
+          )
+          .bind(filename, ownerUserId, nowIso, nowIso)
+          .run();
+      }
+    } catch {
+      // tolerant if migration 0003 hasn't been applied yet
+    }
+  }
+}
+
+async function cleanupBookDeletedAssets(db, bucket, bookFilenames) {
+  const toDelete = [];
+  for (const filename of bookFilenames) {
+    if (await isFilenameReferencedByBooks(db, filename)) continue;
+    toDelete.push(filename);
+  }
+  if (toDelete.length) {
+    await deleteR2Keys(bucket, toDelete);
+    try {
+      for (const filename of toDelete) {
+        await db.prepare('DELETE FROM upload_assets WHERE filename = ?').bind(filename).run();
+      }
+    } catch {
+      // tolerant if migration 0003 hasn't been applied yet
+    }
+  }
+  return toDelete;
+}
+
+export async function sweepExpiredOrphans(db, bucket, opts = {}) {
+  const nowMs = opts.nowMs ?? Date.now();
+  const orphanGraceMs = opts.orphanGraceMs ?? ORPHAN_GRACE_MS;
+  const draftTtlMs = opts.draftTtlMs ?? DRAFT_TTL_MS;
+  const limit = opts.limit ?? 20;
+
+  const orphanCutoff = new Date(nowMs - orphanGraceMs).toISOString();
+  const draftCutoff = new Date(nowMs - draftTtlMs).toISOString();
+
+  let candidates = [];
+  try {
+    const res = await db
+      .prepare(
+        `SELECT filename, orphaned_at FROM upload_assets ua
+         WHERE (ua.orphaned_at IS NOT NULL AND ua.orphaned_at <= ?)
+            OR (
+              ua.orphaned_at IS NULL
+              AND ua.created_at <= ?
+              AND NOT EXISTS (
+                SELECT 1 FROM books b
+                WHERE b.cover_img LIKE '%' || ua.filename || '%'
+                   OR b.spreads_json LIKE '%' || ua.filename || '%'
+              )
+            )
+         LIMIT ?`
+      )
+      .bind(orphanCutoff, draftCutoff, limit)
+      .all();
+    candidates = res.results || [];
+  } catch {
+    return [];
+  }
+
+  const deleted = [];
+  for (const row of candidates) {
+    if (await isFilenameReferencedByBooks(db, row.filename)) {
+      if (row.orphaned_at) {
+        try {
+          await db.prepare('UPDATE upload_assets SET orphaned_at = NULL WHERE filename = ?').bind(row.filename).run();
+        } catch {
+          // ignore
+        }
+      }
+      continue;
+    }
+    deleted.push(row.filename);
+  }
+
+  if (deleted.length) {
+    await deleteR2Keys(bucket, deleted);
+    try {
+      for (const filename of deleted) {
+        await db.prepare('DELETE FROM upload_assets WHERE filename = ?').bind(filename).run();
+      }
+    } catch {
+      // ignore
+    }
+  }
+  return deleted;
+}
+
+let lastIsolateReadSweepAt = 0;
+
+function scheduleBg(ctx, promise) {
+  if (ctx && typeof ctx.waitUntil === 'function') {
+    ctx.waitUntil(promise.catch(() => {}));
+  } else {
+    promise.catch(() => {});
+  }
 }
 
 function decodeBase64ToBytes(base64Str) {
@@ -235,7 +461,7 @@ function decodeBase64ToBytes(base64Str) {
   return bytes;
 }
 
-async function handleUploadImage(request, env) {
+async function handleUploadImage(request, env, user, ctx) {
   if (!env.BUCKET) {
     return jsonResponse(500, { error: 'R2 存储桶未配置' });
   }
@@ -276,6 +502,9 @@ async function handleUploadImage(request, env) {
       cacheControl: 'public, max-age=31536000, immutable'
     }
   });
+
+  await registerUploadedAsset(env.DB, filename, user.id, new Date().toISOString());
+  scheduleBg(ctx, sweepExpiredOrphans(env.DB, env.BUCKET));
 
   return jsonResponse(201, {
     url: `/uploads/${filename}`,
@@ -458,11 +687,49 @@ async function handleApi(request, env, url, ctx) {
 
   // ---- UPLOADS ----
   if (method === 'POST' && pathname === '/api/uploads') {
-    return handleUploadImage(request, env);
+    return handleUploadImage(request, env, user, ctx);
+  }
+
+  if (method === 'POST' && pathname === '/api/uploads/cleanup') {
+    const body = await readJsonBody(request);
+    const urls = Array.isArray(body.urls) ? body.urls : [];
+    const uniqueNames = new Set();
+    for (const u of urls.slice(0, 60)) {
+      const f = extractUploadFilename(u);
+      if (f) uniqueNames.add(f);
+    }
+    const deleted = [];
+    for (const filename of uniqueNames) {
+      let asset = null;
+      try {
+        asset = await db.prepare('SELECT user_id FROM upload_assets WHERE filename = ?').bind(filename).first();
+      } catch {
+        asset = null;
+      }
+      if (!asset || Number(asset.user_id) !== Number(user.id)) continue;
+      if (await isFilenameReferencedByBooks(db, filename)) continue;
+      deleted.push(filename);
+    }
+    if (deleted.length) {
+      await deleteR2Keys(env.BUCKET, deleted);
+      try {
+        for (const filename of deleted) {
+          await db.prepare('DELETE FROM upload_assets WHERE filename = ?').bind(filename).run();
+        }
+      } catch {
+        // ignore
+      }
+    }
+    return jsonResponse(200, { ok: true, deleted });
   }
 
   // ---- BOOKS ----
   if (method === 'GET' && pathname === '/api/books') {
+    const nowMs = Date.now();
+    if (nowMs - lastIsolateReadSweepAt >= 3 * 60 * 1000) {
+      lastIsolateReadSweepAt = nowMs;
+      scheduleBg(ctx, sweepExpiredOrphans(db, env.BUCKET, { limit: 15 }));
+    }
     const { results = [] } = await db
       .prepare('SELECT * FROM books WHERE user_id = ? ORDER BY updated_at DESC')
       .bind(user.id)
@@ -477,7 +744,8 @@ async function handleApi(request, env, url, ctx) {
     const title = String(body.title || 'ISSUE NO.01').trim().slice(0, 60) || 'ISSUE NO.01';
     const sub = String(body.sub || 'PRIVATE ARCHIVE / 2026').trim().slice(0, 60);
     const coverBg = String(body.coverBg || '#E6E0D4');
-    const coverDepth = Number(body.coverDepth || 0);
+    const rawDepth = Number(body.coverDepth);
+    const coverDepth = Number.isFinite(rawDepth) ? Math.round(rawDepth) : 0;
     const coverLayout = ['corner', 'center', 'full'].includes(body.coverLayout) ? body.coverLayout : 'corner';
     const coverImg = String(body.coverImg || 'sample:sea');
     const spreads =
@@ -493,6 +761,9 @@ async function handleApi(request, env, url, ctx) {
       .bind(id, user.id, title, sub, coverBg, coverDepth, coverLayout, coverImg, JSON.stringify(spreads), now, now)
       .run();
 
+    await markAssetsAttached(db, extractBookUploadFilenames(coverImg, spreads));
+    scheduleBg(ctx, sweepExpiredOrphans(db, env.BUCKET));
+
     const created = await db.prepare('SELECT * FROM books WHERE id = ?').bind(id).first();
     return jsonResponse(201, { book: serializeBook(created) });
   }
@@ -504,47 +775,70 @@ async function handleApi(request, env, url, ctx) {
     if (!row) return jsonResponse(404, { error: '纪念册不存在' });
 
     if (method === 'GET') {
-      const isOwner = row.user_id === user.id;
-      if (!isOwner && !(await areFriends(db, user.id, row.user_id))) {
+      const permission = await getBookPermission(db, user.id, row.user_id);
+      if (permission === 'none') {
         return jsonResponse(403, { error: '无权查看此私密纪念册' });
       }
-      return jsonResponse(200, { book: serializeBook(row), readOnly: !isOwner });
+      return jsonResponse(200, {
+        book: serializeBook(row),
+        permission,
+        readOnly: permission !== 'owner' && permission !== 'edit'
+      });
     }
 
     if (method === 'PUT') {
-      if (row.user_id !== user.id) {
-        return jsonResponse(403, { error: '好友书架为只读模式，不可修改' });
+      const permission = await getBookPermission(db, user.id, row.user_id);
+      if (permission !== 'owner' && permission !== 'edit') {
+        return jsonResponse(403, {
+          error: permission === 'read' ? '好友当前仅开放只读权限或已收回共同编辑权限' : '无权修改此纪念册',
+          code: 'PERMISSION_REVOKED'
+        });
       }
       const body = await readJsonBody(request);
       const now = new Date().toISOString();
       const title = body.title !== undefined ? String(body.title).slice(0, 60) : row.title;
       const sub = body.sub !== undefined ? String(body.sub).slice(0, 60) : row.sub;
       const coverBg = body.coverBg !== undefined ? String(body.coverBg) : row.cover_bg;
-      const coverDepth = body.coverDepth !== undefined ? Number(body.coverDepth) : row.cover_depth;
+      const parsedDepth = body.coverDepth !== undefined ? Number(body.coverDepth) : row.cover_depth;
+      const coverDepth = Number.isFinite(parsedDepth) ? Math.round(parsedDepth) : row.cover_depth;
       const coverLayout = ['corner', 'center', 'full'].includes(body.coverLayout)
         ? body.coverLayout
         : row.cover_layout;
       const coverImg = body.coverImg !== undefined ? String(body.coverImg) : row.cover_img;
       const spreadsJson = Array.isArray(body.spreads) ? JSON.stringify(body.spreads) : row.spreads_json;
 
+      const prevFiles = extractBookUploadFilenames(row.cover_img, row.spreads_json);
+
       await db
         .prepare(
           `UPDATE books
            SET title = ?, sub = ?, cover_bg = ?, cover_depth = ?, cover_layout = ?, cover_img = ?, spreads_json = ?, updated_at = ?
-           WHERE id = ? AND user_id = ?`
+           WHERE id = ?`
         )
-        .bind(title, sub, coverBg, coverDepth, coverLayout, coverImg, spreadsJson, now, bookId, user.id)
+        .bind(title, sub, coverBg, coverDepth, coverLayout, coverImg, spreadsJson, now, bookId)
         .run();
 
+      const nextFiles = extractBookUploadFilenames(coverImg, spreadsJson);
+      await reconcileBookUpdateAssets(db, row.user_id, prevFiles, nextFiles, now);
+      scheduleBg(ctx, sweepExpiredOrphans(db, env.BUCKET));
+
       const updated = await db.prepare('SELECT * FROM books WHERE id = ?').bind(bookId).first();
-      return jsonResponse(200, { book: serializeBook(updated) });
+      return jsonResponse(200, { book: serializeBook(updated), permission });
     }
 
     if (method === 'DELETE') {
       if (row.user_id !== user.id) {
         return jsonResponse(403, { error: '仅作者本人可删除纪念册' });
       }
+      const bookFiles = extractBookUploadFilenames(row.cover_img, row.spreads_json);
       await db.prepare('DELETE FROM books WHERE id = ? AND user_id = ?').bind(bookId, user.id).run();
+      scheduleBg(
+        ctx,
+        (async () => {
+          await cleanupBookDeletedAssets(db, env.BUCKET, bookFiles);
+          await sweepExpiredOrphans(db, env.BUCKET);
+        })()
+      );
       return jsonResponse(200, { ok: true });
     }
   }
@@ -554,6 +848,7 @@ async function handleApi(request, env, url, ctx) {
     const { results: friendRows = [] } = await db
       .prepare(
         `SELECT u.id, u.short_id, u.nickname, u.avatar_bg, fr.updated_at AS since,
+                fr.from_user_id, fr.from_perm, fr.to_perm,
                 (SELECT COUNT(*) FROM books b WHERE b.user_id = u.id) AS book_count
          FROM friend_requests fr
          JOIN users u ON u.id = CASE WHEN fr.from_user_id = ? THEN fr.to_user_id ELSE fr.from_user_id END
@@ -586,13 +881,20 @@ async function handleApi(request, env, url, ctx) {
       .all();
 
     return jsonResponse(200, {
-      friends: friendRows.map((f) => ({
-        shortId: f.short_id,
-        nickname: f.nickname,
-        avatarBg: f.avatar_bg,
-        bookCount: Number(f.book_count || 0),
-        since: f.since
-      })),
+      friends: friendRows.map((f) => {
+        const iAmFrom = f.from_user_id === user.id;
+        const myGrant = (iAmFrom ? f.from_perm : f.to_perm) === 'edit' ? 'edit' : 'read';
+        const theirGrant = (iAmFrom ? f.to_perm : f.from_perm) === 'edit' ? 'edit' : 'read';
+        return {
+          shortId: f.short_id,
+          nickname: f.nickname,
+          avatarBg: f.avatar_bg,
+          bookCount: Number(f.book_count || 0),
+          since: f.since,
+          myGrant,
+          theirGrant
+        };
+      }),
       incomingRequests: incomingRows.map((r) => ({
         id: r.id,
         shortId: r.short_id,
@@ -638,7 +940,7 @@ async function handleApi(request, env, url, ctx) {
       .first();
     if (reverse && reverse.status === 'pending') {
       await db
-        .prepare("UPDATE friend_requests SET status = 'accepted', updated_at = ? WHERE id = ?")
+        .prepare("UPDATE friend_requests SET status = 'accepted', from_perm = 'read', to_perm = 'read', updated_at = ? WHERE id = ?")
         .bind(now, reverse.id)
         .run();
       return jsonResponse(200, {
@@ -656,14 +958,14 @@ async function handleApi(request, env, url, ctx) {
         return jsonResponse(409, { error: '已向对方发送过邀请，等待对方同意中' });
       }
       await db
-        .prepare("UPDATE friend_requests SET status = 'pending', note = ?, updated_at = ? WHERE id = ?")
+        .prepare("UPDATE friend_requests SET status = 'pending', from_perm = 'read', to_perm = 'read', note = ?, updated_at = ? WHERE id = ?")
         .bind(note || '想互看彼此的纪念册书架~', now, existing.id)
         .run();
     } else {
       await db
         .prepare(
-          `INSERT INTO friend_requests (from_user_id, to_user_id, note, status, created_at, updated_at)
-           VALUES (?, ?, ?, 'pending', ?, ?)`
+          `INSERT INTO friend_requests (from_user_id, to_user_id, note, status, from_perm, to_perm, created_at, updated_at)
+           VALUES (?, ?, ?, 'pending', 'read', 'read', ?, ?)`
         )
         .bind(user.id, target.id, note || '想互看彼此的纪念册书架~', now, now)
         .run();
@@ -688,13 +990,54 @@ async function handleApi(request, env, url, ctx) {
       .bind(reqId, user.id)
       .first();
     if (!row) return jsonResponse(404, { error: '邀请记录不存在' });
+    if (row.status !== 'pending') return jsonResponse(409, { error: '该邀请已处理，无法重复操作' });
     const now = new Date().toISOString();
     const newStatus = action === 'accept' ? 'accepted' : 'rejected';
     await db
-      .prepare('UPDATE friend_requests SET status = ?, updated_at = ? WHERE id = ?')
+      .prepare("UPDATE friend_requests SET status = ?, from_perm = 'read', to_perm = 'read', updated_at = ? WHERE id = ?")
       .bind(newStatus, now, reqId)
       .run();
     return jsonResponse(200, { ok: true, status: newStatus });
+  }
+
+  const permMatch = pathname.match(/^\/api\/friends\/([A-Za-z0-9-]+)\/permission$/);
+  if (method === 'PATCH' && permMatch) {
+    const shortId = permMatch[1].toUpperCase();
+    const body = await readJsonBody(request);
+    const permission = body.permission;
+    if (permission !== 'read' && permission !== 'edit') {
+      return jsonResponse(400, { error: '权限值无效，仅支持 read 或 edit' });
+    }
+    const friend = await db
+      .prepare('SELECT id, short_id, nickname FROM users WHERE UPPER(short_id) = ?')
+      .bind(shortId)
+      .first();
+    if (!friend) return jsonResponse(404, { error: '好友不存在' });
+    const row = await db
+      .prepare(
+        `SELECT id, from_user_id, to_user_id
+         FROM friend_requests
+         WHERE status = 'accepted'
+           AND ((from_user_id = ? AND to_user_id = ?) OR (from_user_id = ? AND to_user_id = ?))
+         LIMIT 1`
+      )
+      .bind(user.id, friend.id, friend.id, user.id)
+      .first();
+    if (!row) return jsonResponse(403, { error: '你们尚未互为好友，无法设置权限' });
+
+    const now = new Date().toISOString();
+    if (row.from_user_id === user.id) {
+      await db
+        .prepare('UPDATE friend_requests SET from_perm = ?, updated_at = ? WHERE id = ?')
+        .bind(permission, now, row.id)
+        .run();
+    } else {
+      await db
+        .prepare('UPDATE friend_requests SET to_perm = ?, updated_at = ? WHERE id = ?')
+        .bind(permission, now, row.id)
+        .run();
+    }
+    return jsonResponse(200, { ok: true, shortId: friend.short_id, myGrant: permission });
   }
 
   const friendBooksMatch = pathname.match(/^\/api\/friends\/([A-Za-z0-9-]+)\/books$/);
@@ -705,7 +1048,8 @@ async function handleApi(request, env, url, ctx) {
       .bind(shortId)
       .first();
     if (!friend) return jsonResponse(404, { error: '好友不存在' });
-    if (!(await areFriends(db, user.id, friend.id))) {
+    const permission = await getBookPermission(db, user.id, friend.id);
+    if (permission === 'none') {
       return jsonResponse(403, { error: '对方尚未同意你的查看邀请，无法访问其书架' });
     }
     const { results = [] } = await db
@@ -715,7 +1059,8 @@ async function handleApi(request, env, url, ctx) {
     return jsonResponse(200, {
       friend: { shortId: friend.short_id, nickname: friend.nickname, avatarBg: friend.avatar_bg },
       books: results.map(serializeBook),
-      readOnly: true
+      permission,
+      readOnly: permission !== 'owner' && permission !== 'edit'
     });
   }
 

@@ -44,37 +44,44 @@ export default function AuthView({ isModal = false, demoEnabled = false, onAuthS
   };
 
   const card = (
-    <div className="w-full max-w-md bg-[#f7f4ee] rounded-2xl shadow-[0_24px_60px_-16px_rgba(52,44,32,0.22)] border border-[#e2dbd0] p-7 space-y-5 relative text-[#2f2923]">
+    <div className="w-full max-w-[430px] bg-[#fbfaf7] rounded-[3px] shadow-[0_28px_72px_-20px_rgba(14,14,16,0.34)] border border-[#181715]/18 p-7 sm:p-8 space-y-6 relative text-[#181715]">
       {isModal && onClose && (
         <button
           type="button"
           onClick={onClose}
-          className="absolute top-4 right-4 w-7 h-7 rounded-md bg-[#ece7dd] hover:bg-[#e3dcd0] text-[#6d6559] flex items-center justify-center text-xs transition"
+          className="absolute top-4 right-4 w-7 h-7 rounded-[2px] border border-[#181715]/14 bg-white hover:border-[#181715]/45 text-[#5c5852] flex items-center justify-center text-xs transition"
         >
           ✕
         </button>
       )}
 
-      <div className="text-center space-y-2">
-        <div className="w-11 h-11 mx-auto rounded-xl bg-[#ebe4d7] border border-[#d4c9b7] text-[#2e2822] flex items-center justify-center font-black text-lg f-serif shadow-sm">
-          F
+      {/* Editorial Publication Colophon Header (Zero square boxed logo!) */}
+      <div className="space-y-2 pb-4 border-b border-[#181715]/12">
+        <div className="f-mono text-[9.5px] tracking-[0.24em] text-[#78746c]">
+          PRIVATE EDITION · ARCHIVE ACCESS
         </div>
-        <h1 className="text-base font-bold text-[#2e2822] tracking-[0.18em]">FOLIO ZINE STUDIO</h1>
-        <p className="text-xs text-[#857b6e]">独立实体画册式私人纪念馆 · 唯一短 ID 好友互看</p>
+        <h1 className="text-2xl font-semibold text-[#181715] tracking-[0.04em] f-serif">
+          memoryAlbumm
+        </h1>
+        <p className="text-xs text-[#6e6a63]">
+          独立实体画册式私人纪念馆 · 唯一短 ID 好友互看与共编
+        </p>
       </div>
 
-      <div className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-[#ece7dd] border border-[#e1d9cc] text-xs">
+      {/* Bare Minimal Underline Mode Switcher */}
+      <div className="flex items-center gap-6 border-b border-[#181715]/12 text-xs">
         <button
           type="button"
           onClick={() => {
             setMode('login');
             setError('');
           }}
-          className={`py-1.5 rounded-md border transition ${
-            mode === 'login' ? 'ui-sel-light' : 'border-transparent text-[#786f63]'
+          className={`relative pb-2.5 tracking-[0.08em] transition ${
+            mode === 'login' ? 'text-[#181715] font-semibold' : 'text-[#78746c] hover:text-[#181715]'
           }`}
         >
           账号登录
+          {mode === 'login' && <span className="absolute bottom-[-1px] inset-x-0 h-[2px] bg-[#181715]" />}
         </button>
         <button
           type="button"
@@ -82,17 +89,18 @@ export default function AuthView({ isModal = false, demoEnabled = false, onAuthS
             setMode('register');
             setError('');
           }}
-          className={`py-1.5 rounded-md border transition ${
-            mode === 'register' ? 'ui-sel-light' : 'border-transparent text-[#786f63]'
+          className={`relative pb-2.5 tracking-[0.08em] transition ${
+            mode === 'register' ? 'text-[#181715] font-semibold' : 'text-[#78746c] hover:text-[#181715]'
           }`}
         >
           注册新账号
+          {mode === 'register' && <span className="absolute bottom-[-1px] inset-x-0 h-[2px] bg-[#181715]" />}
         </button>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-3">
+      <form onSubmit={handleSubmit} className="space-y-3.5">
         <div>
-          <label className="block text-[11px] text-[#786f63] mb-1">
+          <label className="block text-[11px] text-[#5c5852] mb-1.5 tracking-wide">
             {mode === 'login' ? '用户名或唯一 ID（如 ZN-10482）' : '用户名（3~24 位字母/数字/下划线）'}
           </label>
           <input
@@ -101,12 +109,12 @@ export default function AuthView({ isModal = false, demoEnabled = false, onAuthS
             value={username}
             onChange={(e) => setUsername(e.target.value)}
             placeholder={mode === 'login' ? '输入用户名或 ZN-10482' : '例如：archive_2026'}
-            className="w-full px-3.5 py-2 rounded-lg bg-[#fffdf9] border border-[#dfd8cb] text-xs text-[#2e2822] focus:outline-none focus:border-[#b9ad9a]"
+            className="w-full px-3.5 py-2.5 rounded-[3px] bg-white border border-[#181715]/18 text-xs text-[#181715] focus:outline-none focus:border-[#181715] transition"
           />
         </div>
 
         <div>
-          <label className="block text-[11px] text-[#786f63] mb-1">密码（至少 6 位）</label>
+          <label className="block text-[11px] text-[#5c5852] mb-1.5 tracking-wide">密码（至少 6 位）</label>
           <input
             type="password"
             required
@@ -114,26 +122,26 @@ export default function AuthView({ isModal = false, demoEnabled = false, onAuthS
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder="请输入密码"
-            className="w-full px-3.5 py-2 rounded-lg bg-[#fffdf9] border border-[#dfd8cb] text-xs text-[#2e2822] focus:outline-none focus:border-[#b9ad9a]"
+            className="w-full px-3.5 py-2.5 rounded-[3px] bg-white border border-[#181715]/18 text-xs text-[#181715] focus:outline-none focus:border-[#181715] transition"
           />
         </div>
 
         {mode === 'register' && (
           <>
             <div>
-              <label className="block text-[11px] text-[#786f63] mb-1">昵称</label>
+              <label className="block text-[11px] text-[#5c5852] mb-1.5 tracking-wide">昵称</label>
               <input
                 type="text"
                 required
                 value={nickname}
                 onChange={(e) => setNickname(e.target.value)}
                 placeholder="例如：林小夏"
-                className="w-full px-3.5 py-2 rounded-lg bg-[#fffdf9] border border-[#dfd8cb] text-xs text-[#2e2822] focus:outline-none focus:border-[#b9ad9a]"
+                className="w-full px-3.5 py-2.5 rounded-[3px] bg-white border border-[#181715]/18 text-xs text-[#181715] focus:outline-none focus:border-[#181715] transition"
               />
             </div>
 
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between text-[11px] text-[#786f63]">
+            <div className="space-y-2 pt-1">
+              <div className="flex items-center justify-between text-[11px] text-[#5c5852]">
                 <span>个人标识色</span>
                 <span
                   className="inline-flex items-center justify-center w-5 h-5 rounded-full text-white text-[10px] font-bold"
@@ -149,7 +157,7 @@ export default function AuthView({ isModal = false, demoEnabled = false, onAuthS
                     type="button"
                     onClick={() => setAvatarBg(hex)}
                     className={`w-5 h-5 rounded-full border border-black/15 transition ${
-                      avatarBg === hex ? 'ring-2 ring-offset-1 ring-[#8e7f6b] shadow-sm scale-110' : ''
+                      avatarBg === hex ? 'ring-2 ring-offset-1 ring-[#181715] scale-110' : ''
                     }`}
                     style={{ background: hex }}
                   />
@@ -160,7 +168,7 @@ export default function AuthView({ isModal = false, demoEnabled = false, onAuthS
         )}
 
         {error && (
-          <div className="px-3 py-2 rounded-lg bg-red-50 border border-red-200 text-red-600 text-xs">
+          <div className="px-3 py-2 rounded-[3px] bg-red-50 border border-red-200 text-red-700 text-xs">
             {error}
           </div>
         )}
@@ -168,42 +176,35 @@ export default function AuthView({ isModal = false, demoEnabled = false, onAuthS
         <button
           type="submit"
           disabled={loading}
-          className="w-full py-2.5 rounded-lg ui-cta-light text-xs tracking-wider transition disabled:opacity-50"
+          className="w-full py-2.5 rounded-[3px] ui-cta-light text-xs tracking-[0.12em] transition disabled:opacity-50"
         >
-          {loading ? '请稍候...' : mode === 'login' ? '进入我的书架' : '注册并分配唯一 ID'}
+          {loading ? '请稍候...' : mode === 'login' ? '进入我的书架 →' : '注册并分配唯一 ID →'}
         </button>
       </form>
 
       {demoEnabled && (
-        <div className="pt-3 border-t border-[#e5dfd3] space-y-2">
-          <div className="text-[10.5px] f-mono tracking-wider text-[#8c8275] text-center">
-            DEMO ACCOUNTS · 快速体验
+        <div className="pt-4 border-t border-[#181715]/12 space-y-2.5">
+          <div className="text-[10px] f-mono tracking-[0.2em] text-[#78746c] flex items-center justify-between">
+            <span>DEMO ARCHIVES</span>
+            <span>快速体验</span>
           </div>
-          <div className="grid grid-cols-3 gap-1.5">
-            <button
-              type="button"
-              disabled={loading}
-              onClick={() => handleDemoLogin('linxiaoxia')}
-              className="py-1.5 px-2 rounded-lg bg-[#fffdf9] hover:border-[#c8beae] hover:shadow-sm border border-[#e4ddd1] text-[11px] text-[#352f28] transition"
-            >
-              林小夏 <span className="f-mono text-[9px] text-[#8c8275] block">ZN-10482</span>
-            </button>
-            <button
-              type="button"
-              disabled={loading}
-              onClick={() => handleDemoLogin('chenzhi')}
-              className="py-1.5 px-2 rounded-lg bg-[#fffdf9] hover:border-[#c8beae] hover:shadow-sm border border-[#e4ddd1] text-[11px] text-[#352f28] transition"
-            >
-              陈知 <span className="f-mono text-[9px] text-[#8c8275] block">ZN-20819</span>
-            </button>
-            <button
-              type="button"
-              disabled={loading}
-              onClick={() => handleDemoLogin('zhouyu')}
-              className="py-1.5 px-2 rounded-lg bg-[#fffdf9] hover:border-[#c8beae] hover:shadow-sm border border-[#e4ddd1] text-[11px] text-[#352f28] transition"
-            >
-              周屿 <span className="f-mono text-[9px] text-[#8c8275] block">ZN-30916</span>
-            </button>
+          <div className="grid grid-cols-3 gap-2">
+            {[
+              ['linxiaoxia', '林小夏', 'ZN-10482'],
+              ['chenzhi', '陈知', 'ZN-20819'],
+              ['zhouyu', '周屿', 'ZN-30916']
+            ].map(([uname, label, sid]) => (
+              <button
+                key={uname}
+                type="button"
+                disabled={loading}
+                onClick={() => handleDemoLogin(uname)}
+                className="py-2 px-2 rounded-[3px] bg-white hover:border-[#181715] border border-[#181715]/14 text-[11px] text-[#181715] transition text-left"
+              >
+                <span className="font-medium block">{label}</span>
+                <span className="f-mono text-[9px] text-[#78746c] block mt-0.5">{sid}</span>
+              </button>
+            ))}
           </div>
         </div>
       )}
@@ -213,7 +214,7 @@ export default function AuthView({ isModal = false, demoEnabled = false, onAuthS
   if (isModal) {
     return (
       <div
-        className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#26211b]/45 backdrop-blur-sm"
+        className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#141416]/55 backdrop-blur-sm"
         onClick={(e) => {
           if (e.target === e.currentTarget && onClose) onClose();
         }}

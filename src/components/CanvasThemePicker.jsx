@@ -25,14 +25,14 @@ export default function CanvasThemePicker({ themeId, onSelectTheme, darkChrome =
         type="button"
         onClick={() => setOpen((v) => !v)}
         title="切换全局画布桌台主题（自动记忆）"
-        className={`px-2 sm:px-2.5 py-1 rounded-md border text-xs inline-flex items-center gap-1.5 transition ${
+        className={`px-2 sm:px-2.5 h-7 rounded-[3px] border text-[11px] inline-flex items-center gap-1.5 transition ${
           darkChrome
-            ? 'border-[#3e3831] bg-[#2a2622] text-[#e5dfd4] hover:border-[#63594d]'
-            : 'border-[#dfd8cb] bg-[#fffdf9]/85 text-[#595147] hover:border-[#bfb4a2] hover:bg-[#fffdf9]'
+            ? 'border-white/15 bg-white/[0.04] text-[#ede8df] hover:border-white/35 hover:bg-white/[0.08]'
+            : 'border-[#181715]/15 bg-white/75 text-[#2e2c28] hover:border-[#181715]/45 hover:bg-white'
         }`}
       >
         <span
-          className="w-3.5 h-3.5 rounded-full border border-black/20 shrink-0"
+          className="w-3 h-3 rounded-full border border-black/20 shrink-0"
           style={{ background: current.swatch }}
         />
         <span className="hidden lg:inline whitespace-nowrap">{current.name}</span>
@@ -41,25 +41,25 @@ export default function CanvasThemePicker({ themeId, onSelectTheme, darkChrome =
 
       {open && (
         <div
-          className={`absolute right-0 mt-2 w-[280px] sm:w-[310px] rounded-xl border shadow-2xl p-3 z-[70] ${
+          className={`absolute right-0 mt-2 w-[280px] sm:w-[316px] rounded-[3px] border shadow-2xl p-3.5 z-[70] ${
             darkChrome
-              ? 'bg-[#24211d] border-[#3d3730] text-[#ede7dc]'
-              : 'bg-[#f5f2eb] border-[#dfd8cb] text-[#2f2923]'
+              ? 'bg-[#17171a] border-white/15 text-[#f2eee7]'
+              : 'bg-[#fbfaf7] border-[#181715]/18 text-[#181715]'
           }`}
         >
           <div
-            className={`flex items-center justify-between pb-2 mb-2 border-b ${
-              darkChrome ? 'border-[#3d3730]' : 'border-[#e3dcd0]'
+            className={`flex items-center justify-between pb-2.5 mb-2.5 border-b ${
+              darkChrome ? 'border-white/12' : 'border-[#181715]/10'
             }`}
           >
             <div>
-              <div className="text-xs font-semibold tracking-wider">全局画布桌台主题</div>
-              <div className="text-[10px] opacity-60">自动记忆选择，下次打开保持一致</div>
+              <div className="text-xs font-semibold tracking-wider f-serif">全局画布桌台主题</div>
+              <div className="text-[10px] opacity-55">自动记忆选择，下次打开保持一致</div>
             </div>
-            <span className="f-mono text-[9.5px] opacity-55">8 THEMES</span>
+            <span className="f-mono text-[9.5px] opacity-50">08 / THEMES</span>
           </div>
 
-          <div className="grid grid-cols-2 gap-1.5">
+          <div className="grid grid-cols-2 gap-2">
             {CANVAS_THEMES.map((t) => {
               const active = t.id === current.id;
               return (
@@ -70,21 +70,21 @@ export default function CanvasThemePicker({ themeId, onSelectTheme, darkChrome =
                     onSelectTheme(t.id);
                     setOpen(false);
                   }}
-                  className={`p-1.5 rounded-lg border text-left transition relative ${
+                  className={`p-1.5 rounded-[3px] border text-left transition relative ${
                     active
                       ? darkChrome
                         ? 'ui-sel-dark'
                         : 'ui-sel-light'
                       : darkChrome
-                      ? 'border-[#38322b] hover:border-[#554c42] bg-[#2a2621]/60'
-                      : 'border-[#e4ddd1] hover:border-[#cdc4b5] bg-[#faf8f4]/60 hover:bg-[#fffdf9]'
+                      ? 'border-white/10 hover:border-white/30 bg-white/[0.03]'
+                      : 'border-[#181715]/10 hover:border-[#181715]/35 bg-white/70 hover:bg-white'
                   }`}
                 >
                   <div
-                    className={`h-8 rounded mb-1 border border-black/10 relative overflow-hidden ${t.cls}`}
+                    className={`h-8 rounded-[2px] mb-1.5 border border-black/10 relative overflow-hidden ${t.cls}`}
                   >
                     {active && (
-                      <span className="absolute top-1 right-1 w-4 h-4 rounded-full bg-[#fffdf9] border border-[#c8beae] text-[#3a332b] shadow-sm flex items-center justify-center">
+                      <span className="absolute top-1 right-1 w-4 h-4 rounded-full bg-[#181715] text-[#faf8f4] flex items-center justify-center">
                         <Check className="w-2.5 h-2.5" />
                       </span>
                     )}

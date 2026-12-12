@@ -330,6 +330,6 @@ export function seedDemoData(db) {
     VALUES (?, ?, ?, ?, ?, ?)
   `);
 
-  insertFriendReq.run(chenId, linId, '一起收藏彼此的 Zine 画册吧', 'accepted', now, now);
+  insertFriendReq.run(chenId, linId, '一起收藏彼此的纪念册画册吧', 'accepted', now, now);
   insertFriendReq.run(zhouId, linId, '想看看你最新做的春日画册~', 'pending', now, now);
 }

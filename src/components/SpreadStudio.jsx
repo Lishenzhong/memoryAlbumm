@@ -47,6 +47,8 @@ export default function SpreadStudio({
   selectedPhotoIdx,
   selectedStickerId,
   readOnly,
+  isFriendBook = false,
+  bookStyle = null,
   canUndo,
   canRedo,
   saveStatus,
@@ -67,10 +69,12 @@ export default function SpreadStudio({
   onSelectPhoto,
   onSelectPhotoIdx,
   onApplyTemplate,
+  onRestylePage,
   onSetPageBg,
   onSetPageDepth,
   onSetPageAccent,
   onUpdatePhoto,
+  onDeletePhoto,
   onResetCaptionPos,
   onDragCaption,
   onSelectSticker,
@@ -79,12 +83,21 @@ export default function SpreadStudio({
   onMoveSticker,
   onUpdateSticker,
   onDeleteSticker,
+  onClearStickers,
   onToast
 }) {
   // Default: Pure Immersive Reading Mode; user clicks "编辑此书" to open studio tools
   const [isEditMode, setIsEditMode] = useState(false);
   const [activeTool, setActiveTool] = useState('layout');
+  const [captionFocusTick, setCaptionFocusTick] = useState(0);
   const [soundOn, setSoundOn] = useState(true);
+
+  // Immediately exit edit mode if friend co-edit permission is revoked
+  useEffect(() => {
+    if (readOnly && isEditMode) {
+      setIsEditMode(false);
+    }
+  }, [readOnly, isEditMode]);
 
   // Responsive mobile detection (< 768px -> single-page focus + touch swipe + bottom sheet drawer)
   const [isMobile, setIsMobile] = useState(() =>
@@ -310,6 +323,7 @@ export default function SpreadStudio({
   // Unified Mouse + Touch Dragging for Stickers
   const handleStartStickerDrag = (e, side, uid) => {
     if (!inEdit) return;
+    if (e.target?.closest?.('button')) return;
     e.stopPropagation();
     onSelectSticker(side, uid, e);
     if (activeTool !== 'sticker') setActiveTool('sticker');
@@ -359,6 +373,9 @@ export default function SpreadStudio({
 
   const hasSelectedPhoto =
     inEdit && !selectedStickerId && activePage && !activePage.empty && activePage.photos?.length > 0;
+  const safePhotoIdx = hasSelectedPhoto
+    ? Math.min(selectedPhotoIdx, Math.max(0, (activePage?.photos?.length || 1) - 1))
+    : 0;
 
   const currentMobilePageNum = safeSpreadIdx * 2 + (mobileSide === 'right' ? 2 : 1);
 
@@ -368,30 +385,30 @@ export default function SpreadStudio({
         darkStudio ? 'text-zinc-100' : 'text-zinc-900'
       }`}
     >
-      {/* 1. CLEAN STUDIO SUB-BAR */}
+      {/* 1. CRISP ARCHITECTURAL STUDIO SUB-BAR */}
       <div
-        className={`h-11 px-3 sm:px-4 border-b shrink-0 flex items-center justify-between gap-2 backdrop-blur-md transition ${
+        className={`h-11 px-3 sm:px-5 border-b shrink-0 flex items-center justify-between gap-2 backdrop-blur-md transition ${
           darkStudio
-            ? 'bg-[#211e1b]/85 border-[#38332c] text-[#ede7dc]'
-            : 'bg-[#faf8f4]/85 border-[#e5dfd3] text-[#352f28]'
+            ? 'bg-[#151518]/88 border-white/12 text-[#f2eee7]'
+            : 'bg-[#fbfaf7]/88 border-[#181715]/12 text-[#181715]'
         }`}
       >
-        <div className="flex items-center gap-2 min-w-0">
+        <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"
             onClick={() => {
               bookSound.playCoverMotion(false);
               onCloseToCover();
             }}
-            className={`px-2 sm:px-2.5 py-1 rounded-md border text-[11px] sm:text-xs whitespace-nowrap transition ${
+            className={`px-2.5 h-7 rounded-[3px] border text-[11px] whitespace-nowrap transition ${
               darkStudio
-                ? 'border-[#3e3831] bg-[#2a2622] hover:border-[#63594d] text-[#e5dfd4]'
-                : 'border-[#dfd8cb] bg-[#fffdf9]/85 hover:border-[#bfb4a2] hover:bg-[#fffdf9] text-[#595147]'
+                ? 'border-white/16 bg-white/[0.04] hover:border-white/40 text-[#ede8df]'
+                : 'border-[#181715]/16 bg-white/80 hover:border-[#181715] text-[#2e2c28]'
             }`}
           >
             ← 封面
           </button>
-          <span className="hidden sm:inline f-serif text-xs font-bold tracking-wider truncate max-w-[160px]">
+          <span className="hidden sm:inline f-serif text-xs font-semibold tracking-wider truncate max-w-[160px]">
             {book.title}
           </span>
           <span className="f-mono text-[10px] opacity-55 whitespace-nowrap">
@@ -408,34 +425,80 @@ export default function SpreadStudio({
 
         {/* Center subtle status label in Immersive Reading Mode */}
         {!inEdit && (
-          <div className="hidden md:flex items-center gap-2 text-[10px] f-mono tracking-[0.2em] opacity-45">
-            <span>{readOnly ? 'FRIEND ARCHIVE · IMMERSIVE VIEW' : 'IMMERSIVE READING MODE'}</span>
+          <div className="hidden md:flex items-center gap-2 text-[9.5px] f-mono tracking-[0.24em] opacity-45">
+            <span>
+              {readOnly
+                ? 'FRIEND ARCHIVE · READ ONLY'
+                : isFriendBook
+                ? 'FRIEND CO-EDIT · CLICK EDIT TO COLLABORATE'
+                : 'IMMERSIVE READING MODE'}
+            </span>
           </div>
         )}
 
-        {/* Right: All Editing Actions (Undo/Redo, Crop) + Sound + Edit/Done + Export unified on Right */}
+        {/* Right: All Editing Actions + Sound + Edit/Done + Export unified on Right */}
         <div className="flex items-center gap-1.5 shrink-0">
           {inEdit && (
             <>
               {hasSelectedPhoto && (
-                <button
-                  type="button"
-                  onClick={onOpenCropModal}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md border text-[11px] font-medium transition ${
-                    darkStudio
-                      ? 'border-[#4a433b] bg-[#302c27] hover:border-[#6e6457] text-[#f2ece1]'
-                      : 'ui-sel-light hover:bg-[#faf6ee]'
-                  }`}
-                >
-                  <Scissors className="w-3 h-3" />
-                  <span className="hidden sm:inline">裁剪第 {selectedPhotoIdx + 1} 张</span>
-                  <span className="sm:hidden">裁剪</span>
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTool('type');
+                      setCaptionFocusTick((n) => n + 1);
+                    }}
+                    className={`inline-flex items-center gap-1 px-2.5 h-7 rounded-[3px] border text-[11px] font-medium transition ${
+                      activeTool === 'type'
+                        ? darkStudio
+                          ? 'ui-sel-dark'
+                          : 'ui-sel-light'
+                        : darkStudio
+                        ? 'border-white/16 bg-white/[0.04] hover:border-white/40 text-[#f2eee7]'
+                        : 'border-[#181715]/16 bg-white/85 hover:border-[#181715] text-[#2e2c28]'
+                    }`}
+                  >
+                    <Type className="w-3 h-3" />
+                    <span className="hidden sm:inline">
+                      {activePage?.photos?.[safePhotoIdx]?.caption?.trim()
+                        ? '编辑配文'
+                        : '添加配文'}
+                    </span>
+                    <span className="sm:hidden">配文</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onOpenCropModal}
+                    className={`inline-flex items-center gap-1 px-2.5 h-7 rounded-[3px] border text-[11px] font-medium transition ${
+                      darkStudio
+                        ? 'border-white/16 bg-white/[0.04] hover:border-white/40 text-[#f2eee7]'
+                        : 'border-[#181715]/18 bg-white hover:border-[#181715] text-[#181715]'
+                    }`}
+                  >
+                    <Scissors className="w-3 h-3" />
+                    <span className="hidden sm:inline">裁剪第 {safePhotoIdx + 1} 张</span>
+                    <span className="sm:hidden">裁剪</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onDeletePhoto?.(activeSide, safePhotoIdx)}
+                    title={`删除第 ${safePhotoIdx + 1} 张照片`}
+                    className={`inline-flex items-center gap-1 px-2.5 h-7 rounded-[3px] border text-[11px] font-medium transition ${
+                      darkStudio
+                        ? 'border-red-400/40 bg-red-500/15 text-red-200 hover:bg-red-500/25 hover:border-red-400/70'
+                        : 'border-red-300 bg-red-50 text-red-600 hover:bg-red-100 hover:border-red-400'
+                    }`}
+                  >
+                    <Trash2 className="w-3 h-3" />
+                    <span className="hidden sm:inline">删除此图</span>
+                    <span className="sm:hidden">删除</span>
+                  </button>
+                </>
               )}
 
               <div
-                className={`flex items-center rounded-md border p-0.5 ${
-                  darkStudio ? 'border-[#3d3730] bg-[#292521]' : 'border-[#e3dcd0] bg-[#f4f0e8]'
+                className={`flex items-center rounded-[3px] border h-7 px-0.5 ${
+                  darkStudio ? 'border-white/15 bg-white/[0.03]' : 'border-[#181715]/14 bg-white/80'
                 }`}
               >
                 <button
@@ -443,7 +506,7 @@ export default function SpreadStudio({
                   onClick={onUndo}
                   disabled={!canUndo}
                   title="撤销"
-                  className="p-1 rounded hover:bg-black/5 disabled:opacity-30"
+                  className="p-1 rounded-[2px] hover:bg-black/5 disabled:opacity-30"
                 >
                   <Undo2 className="w-3.5 h-3.5" />
                 </button>
@@ -452,7 +515,7 @@ export default function SpreadStudio({
                   onClick={onRedo}
                   disabled={!canRedo}
                   title="重做"
-                  className="p-1 rounded hover:bg-black/5 disabled:opacity-30"
+                  className="p-1 rounded-[2px] hover:bg-black/5 disabled:opacity-30"
                 >
                   <Redo2 className="w-3.5 h-3.5" />
                 </button>
@@ -464,10 +527,10 @@ export default function SpreadStudio({
             type="button"
             onClick={handleToggleSound}
             title={soundOn ? '关闭翻书音效' : '开启翻书音效'}
-            className={`p-1.5 rounded-md border transition ${
+            className={`w-7 h-7 rounded-[3px] border inline-flex items-center justify-center transition ${
               darkStudio
-                ? 'border-[#3e3831] bg-[#2a2622] text-[#e5dfd4] hover:border-[#63594d]'
-                : 'border-[#dfd8cb] bg-[#fffdf9]/85 text-[#5c5348] hover:border-[#bfb4a2] hover:bg-[#fffdf9]'
+                ? 'border-white/16 bg-white/[0.04] text-[#ede8df] hover:border-white/40'
+                : 'border-[#181715]/16 bg-white/80 text-[#3c3832] hover:border-[#181715]'
             }`}
           >
             {soundOn ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5 opacity-45" />}
@@ -477,14 +540,14 @@ export default function SpreadStudio({
             <button
               type="button"
               onClick={inEdit ? handleExitEdit : handleEnterEdit}
-              className={`px-2.5 sm:px-3 py-1 rounded-md text-[11px] inline-flex items-center gap-1 transition ${
+              className={`px-3 h-7 rounded-[3px] text-[11px] inline-flex items-center gap-1.5 transition ${
                 inEdit
                   ? darkStudio
                     ? 'ui-cta-dark'
                     : 'ui-cta-light'
                   : darkStudio
-                  ? 'border border-[#4e463e] bg-[#312c27] text-[#f4efe6] hover:border-[#736758]'
-                  : 'ui-sel-light hover:bg-[#faf6ee]'
+                  ? 'border border-white/25 bg-white/[0.06] text-[#f7f4ed] hover:border-white/60'
+                  : 'border border-[#181715]/28 bg-white text-[#181715] hover:border-[#181715]'
               }`}
             >
               {inEdit ? <Check className="w-3.5 h-3.5" /> : <Pencil className="w-3 h-3" />}
@@ -495,10 +558,10 @@ export default function SpreadStudio({
           <button
             type="button"
             onClick={onOpenExportModal}
-            className={`px-2 sm:px-2.5 py-1 rounded-md border text-[11px] inline-flex items-center gap-1 transition ${
+            className={`px-2.5 h-7 rounded-[3px] border text-[11px] inline-flex items-center gap-1.5 transition ${
               darkStudio
-                ? 'border-[#3e3831] bg-[#2a2622] text-[#e5dfd4] hover:border-[#63594d]'
-                : 'border-[#dfd8cb] bg-[#fffdf9]/85 text-[#5c5348] hover:border-[#bfb4a2] hover:bg-[#fffdf9]'
+                ? 'border-white/16 bg-white/[0.04] text-[#ede8df] hover:border-white/40'
+                : 'border-[#181715]/16 bg-white/80 text-[#2e2c28] hover:border-[#181715]'
             }`}
           >
             <Download className="w-3.5 h-3.5" />
@@ -522,10 +585,10 @@ export default function SpreadStudio({
                 type="button"
                 onClick={() => handleTurn(-1)}
                 title="翻上一页 (←)"
-                className={`flex absolute left-4 lg:left-6 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full items-center justify-center border backdrop-blur-md transition ${
+                className={`flex absolute left-4 lg:left-6 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-[3px] items-center justify-center border backdrop-blur-md transition ${
                   darkStudio
-                    ? 'bg-[#2a2520]/80 border-[#4a4239] text-[#ede7dc] hover:bg-[#38322b]'
-                    : 'bg-[#fffdf9]/85 border-[#dfd7c9] text-[#574f45] hover:bg-[#fffdf9] hover:border-[#c3b8a5] shadow-[0_6px_16px_-4px_rgba(62,52,38,0.16)]'
+                    ? 'bg-[#17171a]/80 border-white/18 text-[#f2eee7] hover:border-white/50 hover:bg-[#222226]'
+                    : 'bg-[#fbfaf7]/88 border-[#181715]/16 text-[#181715] hover:bg-white hover:border-[#181715] shadow-sm'
                 }`}
               >
                 <ChevronLeft className="w-5 h-5" />
@@ -534,10 +597,10 @@ export default function SpreadStudio({
                 type="button"
                 onClick={() => handleTurn(1)}
                 title="翻下一页 (→)"
-                className={`flex absolute right-4 lg:right-6 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full items-center justify-center border backdrop-blur-md transition ${
+                className={`flex absolute right-4 lg:right-6 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-[3px] items-center justify-center border backdrop-blur-md transition ${
                   darkStudio
-                    ? 'bg-[#2a2520]/80 border-[#4a4239] text-[#ede7dc] hover:bg-[#38322b]'
-                    : 'bg-[#fffdf9]/85 border-[#dfd7c9] text-[#574f45] hover:bg-[#fffdf9] hover:border-[#c3b8a5] shadow-[0_6px_16px_-4px_rgba(62,52,38,0.16)]'
+                    ? 'bg-[#17171a]/80 border-white/18 text-[#f2eee7] hover:border-white/50 hover:bg-[#222226]'
+                    : 'bg-[#fbfaf7]/88 border-[#181715]/16 text-[#181715] hover:bg-white hover:border-[#181715] shadow-sm'
                 }`}
               >
                 <ChevronRight className="w-5 h-5" />
@@ -545,41 +608,41 @@ export default function SpreadStudio({
             </>
           )}
 
-          {/* Desktop Edit Side Indicator Pills */}
+          {/* Desktop Edit Side Indicator Tabs */}
           {inEdit && !isMobile && (
             <div className="w-full max-w-[840px] flex items-center justify-between mb-2 px-1 shrink-0">
               <button
                 type="button"
                 onClick={() => onChangeEditingSide('left')}
-                className={`px-2.5 py-0.5 rounded-md text-[10.5px] f-mono tracking-wider border transition ${
+                className={`px-2.5 py-0.5 rounded-[2px] text-[10px] f-mono tracking-[0.14em] border transition ${
                   activeSide === 'left'
                     ? darkStudio
                       ? 'ui-sel-dark'
                       : 'ui-sel-light'
                     : darkStudio
-                    ? 'border-[#3b352e] bg-[#26221e]/70 text-[#9c9284] hover:text-[#e8e1d5]'
-                    : 'border-[#e0d9cc] bg-[#f4f0e8]/80 text-[#7d7468] hover:text-[#352f28]'
+                    ? 'border-white/12 bg-white/[0.03] text-[#9c968c] hover:text-white'
+                    : 'border-[#181715]/12 bg-white/70 text-[#6e6a63] hover:text-[#181715]'
                 }`}
               >
                 LEFT · P.{String(safeSpreadIdx * 2 + 1).padStart(2, '0')}
                 {activeSide === 'left' ? ' ●' : ''}
               </button>
 
-              <span className="hidden lg:inline text-[10px] f-mono tracking-[0.18em] opacity-45">
-                210 × 280 MM · REAL-TIME PRINT VIEW
+              <span className="hidden lg:inline text-[9.5px] f-mono tracking-[0.2em] opacity-45">
+                210 × 287 MM · PRINT PROPORTION
               </span>
 
               <button
                 type="button"
                 onClick={() => onChangeEditingSide('right')}
-                className={`px-2.5 py-0.5 rounded-md text-[10.5px] f-mono tracking-wider border transition ${
+                className={`px-2.5 py-0.5 rounded-[2px] text-[10px] f-mono tracking-[0.14em] border transition ${
                   activeSide === 'right'
                     ? darkStudio
                       ? 'ui-sel-dark'
                       : 'ui-sel-light'
                     : darkStudio
-                    ? 'border-[#3b352e] bg-[#26221e]/70 text-[#9c9284] hover:text-[#e8e1d5]'
-                    : 'border-[#e0d9cc] bg-[#f4f0e8]/80 text-[#7d7468] hover:text-[#352f28]'
+                    ? 'border-white/12 bg-white/[0.03] text-[#9c968c] hover:text-white'
+                    : 'border-[#181715]/12 bg-white/70 text-[#6e6a63] hover:text-[#181715]'
                 }`}
               >
                 RIGHT · P.{String(safeSpreadIdx * 2 + 2).padStart(2, '0')}
@@ -621,6 +684,7 @@ export default function SpreadStudio({
                         exportMode={!inEdit}
                         onOpenUpload={onOpenUploadModal}
                         onSelectPhoto={handleSelectPhotoCanvas}
+                        onDeletePhoto={onDeletePhoto}
                         onStartCaptionDrag={handleStartCaptionDrag}
                         onSelectSticker={handleSelectStickerCanvas}
                         onStartStickerDrag={handleStartStickerDrag}
@@ -683,6 +747,7 @@ export default function SpreadStudio({
                       exportMode={!inEdit || Boolean(flipState)}
                       onOpenUpload={onOpenUploadModal}
                       onSelectPhoto={handleSelectPhotoCanvas}
+                      onDeletePhoto={onDeletePhoto}
                       onStartCaptionDrag={handleStartCaptionDrag}
                       onSelectSticker={handleSelectStickerCanvas}
                       onStartStickerDrag={handleStartStickerDrag}
@@ -705,6 +770,7 @@ export default function SpreadStudio({
                       exportMode={!inEdit || Boolean(flipState)}
                       onOpenUpload={onOpenUploadModal}
                       onSelectPhoto={handleSelectPhotoCanvas}
+                      onDeletePhoto={onDeletePhoto}
                       onStartCaptionDrag={handleStartCaptionDrag}
                       onSelectSticker={handleSelectStickerCanvas}
                       onStartStickerDrag={handleStartStickerDrag}
@@ -769,33 +835,43 @@ export default function SpreadStudio({
           <>
             <StudioDrawer
               activeTool={activeTool}
+              captionFocusTick={captionFocusTick}
               darkStudio={darkStudio}
               editingSide={activeSide}
               page={activePage}
+              bookStyle={bookStyle}
               selectedPhotoIdx={selectedPhotoIdx}
               selectedStickerId={selectedStickerId}
               onChangeSide={(s) => onChangeEditingSide(s)}
               onCloseDrawer={() => setActiveTool(null)}
+              onJumpToCaption={() => {
+                setActiveTool('type');
+                setCaptionFocusTick((n) => n + 1);
+              }}
               onSelectPhotoIdx={onSelectPhotoIdx}
               onOpenUploadModal={onOpenUploadModal}
               onOpenCropModal={onOpenCropModal}
               onApplyTemplate={onApplyTemplate}
+              onRestylePage={onRestylePage}
               onSetPageBg={onSetPageBg}
               onSetPageDepth={onSetPageDepth}
               onSetPageAccent={onSetPageAccent}
               onUpdatePhoto={onUpdatePhoto}
+              onDeletePhoto={onDeletePhoto}
               onResetCaptionPos={onResetCaptionPos}
+              onSelectSticker={handleSelectStickerCanvas}
               onAddSticker={onAddSticker}
               onUpdateSticker={onUpdateSticker}
               onDeleteSticker={onDeleteSticker}
+              onClearStickers={onClearStickers}
               onToast={onToast}
             />
 
             <nav
-              className={`w-[60px] shrink-0 flex flex-col items-center py-3 gap-1.5 border-l z-30 transition-colors ${
+              className={`w-[58px] shrink-0 flex flex-col items-center py-3 gap-1 border-l z-30 transition-colors ${
                 darkStudio
-                  ? 'bg-[#1c1916] text-[#9e9588] border-[#332e28]'
-                  : 'bg-[#ede8df] text-[#7a7165] border-[#dfd8cb]'
+                  ? 'bg-[#121214] text-[#9e988e] border-white/12'
+                  : 'bg-[#f4f2ed] text-[#6e6a63] border-[#181715]/12'
               }`}
             >
               {RAIL_ITEMS.map((item) => {
@@ -806,14 +882,14 @@ export default function SpreadStudio({
                     key={item.id}
                     type="button"
                     onClick={() => handleToggleTool(item.id)}
-                    className={`w-11 py-2 rounded-lg border flex flex-col items-center justify-center gap-1 transition ${
+                    className={`relative w-11 py-2 rounded-[3px] border flex flex-col items-center justify-center gap-1 transition ${
                       isAct
                         ? darkStudio
                           ? 'ui-sel-dark'
                           : 'ui-sel-light'
                         : darkStudio
-                        ? 'border-transparent text-[#9e9588] hover:text-[#ebe4d9] hover:bg-[#2a2520]'
-                        : 'border-transparent text-[#7a7165] hover:text-[#332c25] hover:bg-[#f7f4ee]/80'
+                        ? 'border-transparent text-[#9e988e] hover:text-white hover:bg-white/[0.06]'
+                        : 'border-transparent text-[#6e6a63] hover:text-[#181715] hover:bg-white/80'
                     }`}
                   >
                     <Icon className="w-4 h-4" />
@@ -833,9 +909,11 @@ export default function SpreadStudio({
                 <StudioDrawer
                   mobileSheet
                   activeTool={activeTool}
+                  captionFocusTick={captionFocusTick}
                   darkStudio={darkStudio}
                   editingSide={activeSide}
                   page={activePage}
+                  bookStyle={bookStyle}
                   selectedPhotoIdx={selectedPhotoIdx}
                   selectedStickerId={selectedStickerId}
                   onChangeSide={(s) => {
@@ -843,18 +921,26 @@ export default function SpreadStudio({
                     onChangeEditingSide(s);
                   }}
                   onCloseDrawer={() => setActiveTool(null)}
+                  onJumpToCaption={() => {
+                    setActiveTool('type');
+                    setCaptionFocusTick((n) => n + 1);
+                  }}
                   onSelectPhotoIdx={onSelectPhotoIdx}
                   onOpenUploadModal={onOpenUploadModal}
                   onOpenCropModal={onOpenCropModal}
                   onApplyTemplate={onApplyTemplate}
+                  onRestylePage={onRestylePage}
                   onSetPageBg={onSetPageBg}
                   onSetPageDepth={onSetPageDepth}
                   onSetPageAccent={onSetPageAccent}
                   onUpdatePhoto={onUpdatePhoto}
+                  onDeletePhoto={onDeletePhoto}
                   onResetCaptionPos={onResetCaptionPos}
+                  onSelectSticker={handleSelectStickerCanvas}
                   onAddSticker={onAddSticker}
                   onUpdateSticker={onUpdateSticker}
                   onDeleteSticker={onDeleteSticker}
+                  onClearStickers={onClearStickers}
                   onToast={onToast}
                 />
               </div>
@@ -863,8 +949,8 @@ export default function SpreadStudio({
             <nav
               className={`h-12 grid grid-cols-5 border-t px-1.5 py-1 gap-1 ${
                 darkStudio
-                  ? 'bg-[#1c1916] text-[#9e9588] border-[#332e28]'
-                  : 'bg-[#ede8df] text-[#7a7165] border-[#dfd8cb]'
+                  ? 'bg-[#121214] text-[#9e988e] border-white/12'
+                  : 'bg-[#f4f2ed] text-[#6e6a63] border-[#181715]/12'
               }`}
             >
               {RAIL_ITEMS.map((item) => {
@@ -875,7 +961,7 @@ export default function SpreadStudio({
                     key={item.id}
                     type="button"
                     onClick={() => handleToggleTool(item.id)}
-                    className={`rounded-lg border flex flex-col items-center justify-center gap-0.5 text-[10px] transition ${
+                    className={`rounded-[3px] border flex flex-col items-center justify-center gap-0.5 text-[10px] transition ${
                       isAct
                         ? darkStudio
                           ? 'ui-sel-dark'
@@ -893,13 +979,13 @@ export default function SpreadStudio({
         )}
       </div>
 
-      {/* 3. MINIMAL BOTTOM NAVIGATOR (Hidden on Mobile when Bottom Edit Dock is open to save vertical room) */}
+      {/* 3. MINIMAL ARCHITECTURAL BOTTOM NAVIGATOR */}
       {!(inEdit && isMobile) && (
         <footer
-          className={`h-11 px-3 sm:px-4 border-t shrink-0 flex items-center justify-between gap-2 backdrop-blur-md ${
+          className={`h-11 px-3 sm:px-5 border-t shrink-0 flex items-center justify-between gap-2 backdrop-blur-md ${
             darkStudio
-              ? 'bg-[#211e1b]/85 border-[#38332c] text-[#e5dfd4]'
-              : 'bg-[#faf8f4]/85 border-[#e5dfd3] text-[#595147]'
+              ? 'bg-[#151518]/88 border-white/12 text-[#ede8df]'
+              : 'bg-[#fbfaf7]/88 border-[#181715]/12 text-[#4c4842]'
           }`}
         >
           <div className="text-[10px] f-mono tracking-[0.14em] opacity-55 hidden md:block">
@@ -912,10 +998,10 @@ export default function SpreadStudio({
             <button
               type="button"
               onClick={() => handleTurn(-1)}
-              className={`p-1.5 rounded-md border transition ${
+              className={`p-1.5 rounded-[3px] border transition ${
                 darkStudio
-                  ? 'border-[#3e3831] bg-[#2a2622] hover:border-[#63594d]'
-                  : 'border-[#dfd8cb] bg-[#fffdf9]/80 hover:border-[#bfb4a2] hover:bg-[#fffdf9]'
+                  ? 'border-white/15 bg-white/[0.04] hover:border-white/40'
+                  : 'border-[#181715]/15 bg-white/80 hover:border-[#181715]'
               }`}
               title="上一页"
             >
@@ -931,14 +1017,14 @@ export default function SpreadStudio({
                     key={i}
                     type="button"
                     onClick={() => handleJump(i)}
-                    className={`px-2 sm:px-2.5 py-0.5 rounded-md text-[10.5px] f-mono border transition shrink-0 ${
+                    className={`px-2 sm:px-2.5 py-0.5 rounded-[2px] text-[10.5px] f-mono border transition shrink-0 ${
                       isCur
                         ? darkStudio
                           ? 'ui-sel-dark'
                           : 'ui-sel-light'
                         : darkStudio
-                        ? 'border-[#38322b] bg-[#26221e]/80 text-[#9c9284] hover:border-[#554c42]'
-                        : 'border-[#e4ddd1] bg-[#f4f0e8]/75 text-[#7a7165] hover:border-[#cdc4b5] hover:text-[#352f28]'
+                        ? 'border-white/12 bg-white/[0.03] text-[#9e988e] hover:border-white/35'
+                        : 'border-[#181715]/12 bg-white/75 text-[#6e6a63] hover:border-[#181715]/45 hover:text-[#181715]'
                     }`}
                   >
                     {String(i + 1).padStart(2, '0')}
@@ -951,10 +1037,10 @@ export default function SpreadStudio({
             <button
               type="button"
               onClick={() => handleTurn(1)}
-              className={`p-1.5 rounded-md border transition ${
+              className={`p-1.5 rounded-[3px] border transition ${
                 darkStudio
-                  ? 'border-[#3e3831] bg-[#2a2622] hover:border-[#63594d]'
-                  : 'border-[#dfd8cb] bg-[#fffdf9]/80 hover:border-[#bfb4a2] hover:bg-[#fffdf9]'
+                  ? 'border-white/15 bg-white/[0.04] hover:border-white/40'
+                  : 'border-[#181715]/15 bg-white/80 hover:border-[#181715]'
               }`}
               title="下一页"
             >
@@ -970,7 +1056,7 @@ export default function SpreadStudio({
                   bookSound.playPageTurn(1);
                   onAppendSpread();
                 }}
-                className={`px-2.5 py-1 rounded-md text-[11px] inline-flex items-center gap-1 transition ${
+                className={`px-2.5 py-1 rounded-[3px] text-[11px] inline-flex items-center gap-1 transition ${
                   darkStudio ? 'ui-cta-dark' : 'ui-cta-light'
                 }`}
               >
@@ -982,7 +1068,7 @@ export default function SpreadStudio({
                   type="button"
                   onClick={onDeleteSpread}
                   title="删除当前跨页"
-                  className="p-1.5 rounded-md border border-transparent text-[#8c8275] hover:text-red-500 hover:border-red-500/30 transition"
+                  className="p-1.5 rounded-[3px] border border-transparent text-[#857f76] hover:text-red-500 hover:border-red-500/35 transition"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>

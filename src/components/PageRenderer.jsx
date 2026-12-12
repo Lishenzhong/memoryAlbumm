@@ -1,4 +1,5 @@
 import React, { useState, useRef } from 'react';
+import { X } from 'lucide-react';
 import {
   TEMPLATES,
   GRADIENT_PRESETS,
@@ -18,8 +19,16 @@ const GRID_COLS = {
 };
 
 export function computePageBackground(page, tpl) {
-  if (tpl.id === 'full-bleed' || tpl.id === 'darkroom-poster') {
+  if (
+    tpl.id === 'full-bleed' ||
+    tpl.id === 'darkroom-poster' ||
+    tpl.id === 'lazy-film-bleed' ||
+    tpl.id === 'lazy-couple-bleed'
+  ) {
     return { cssBg: '#121316', extraCls: '', dark: true, filter: undefined };
+  }
+  if (tpl.id === 'lazy-swiss-bleed' || tpl.id === 'lazy-y2k-bleed') {
+    return { cssBg: '#16171a', extraCls: '', dark: true, filter: undefined };
   }
   const t = page.bgType || (page.bgHex && page.bgHex !== '#FFFFFF' ? 'solid' : 'white');
   if (t === 'none' || t === 'white') return { cssBg: '#FFFFFF', extraCls: '', dark: false, filter: undefined };
@@ -52,6 +61,7 @@ export default function PageRenderer({
   exportMode = false,
   onOpenUpload,
   onSelectPhoto,
+  onDeletePhoto,
   onStartCaptionDrag,
   onSelectSticker,
   onStartStickerDrag,
@@ -67,7 +77,10 @@ export default function PageRenderer({
 
   const handleDragOver = (e) => {
     if (!showInteractive) return;
-    if (e.dataTransfer.types.includes('application/x-flipzine-sticker')) {
+    if (
+      e.dataTransfer.types.includes('application/x-memoryalbumm-sticker') ||
+      e.dataTransfer.types.includes('application/x-flipzine-sticker')
+    ) {
       e.preventDefault();
       e.dataTransfer.dropEffect = 'copy';
       if (!stickerDragOver) setStickerDragOver(true);
@@ -81,7 +94,9 @@ export default function PageRenderer({
   const handleDrop = (e) => {
     setStickerDragOver(false);
     if (!showInteractive) return;
-    const stickerId = e.dataTransfer.getData('application/x-flipzine-sticker');
+    const stickerId =
+      e.dataTransfer.getData('application/x-memoryalbumm-sticker') ||
+      e.dataTransfer.getData('application/x-flipzine-sticker');
     if (!stickerId) return;
     e.preventDefault();
     const rect = pageContainerRef.current?.getBoundingClientRect();
@@ -103,12 +118,25 @@ export default function PageRenderer({
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
         onClick={() => showInteractive && onPageClick?.(side)}
-        className={`relative aspect-[3/4.1] overflow-hidden ${side === 'left' ? 'border-b md:border-b-0 border-[#e6dfd3]' : ''} ${
+        className={`relative aspect-[3/4.1] overflow-hidden ${!exportMode && side === 'left' ? 'border-b md:border-b-0 border-[#e6dfd3]' : ''} ${
           stickerDragOver ? 'ring-2 ring-inset ring-[#a99b86]' : ''
         }`}
         style={{ background: '#FAF9F6' }}
       >
-        <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center relative">
+        <StickerLayer
+          stickers={page?.stickers || []}
+          side={side}
+          activeEditing={activeEditing}
+          selectedStickerId={selectedStickerId}
+          readOnly={readOnly}
+          exportMode={exportMode}
+          layerFilter="back"
+          onSelectSticker={onSelectSticker}
+          onStartStickerDrag={onStartStickerDrag}
+          onDeleteSticker={onDeleteSticker}
+        />
+
+        <div className="relative z-10 w-full h-full flex flex-col items-center justify-center p-6 text-center">
           {showInteractive ? (
             <button
               type="button"
@@ -116,21 +144,21 @@ export default function PageRenderer({
                 e.stopPropagation();
                 onOpenUpload?.(side);
               }}
-              className="group flex flex-col items-center gap-3 px-6 py-7 rounded-xl border border-dashed border-[#d6cdbe] hover:border-[#b9ad99] hover:bg-[#fffdf9] hover:shadow-sm transition"
+              className="group flex flex-col items-center gap-3 px-6 py-7 rounded-[3px] border border-dashed border-[#181715]/20 hover:border-[#181715] hover:bg-white transition"
             >
-              <span className="w-11 h-11 rounded-full bg-[#efe9dd] border border-[#d6cbb9] text-[#3a332b] text-2xl font-light flex items-center justify-center shadow-sm group-hover:scale-105 transition">
+              <span className="w-11 h-11 rounded-[2px] bg-[#181715] text-[#faf8f4] text-2xl font-light flex items-center justify-center group-hover:scale-105 transition">
                 +
               </span>
               <div className="space-y-1">
-                <div className="text-xs font-semibold tracking-wider text-[#352f28]">添加本页照片（1～7 张）</div>
-                <div className="text-[10px] f-mono tracking-[0.14em] text-[#968c7e]">
-                  UPLOAD · CROP · 26 EDITORIAL LAYOUTS
+                <div className="text-xs font-semibold tracking-wider text-[#181715]">添加本页照片（1～7 张）</div>
+                <div className="text-[10px] f-mono tracking-[0.14em] text-[#78746c]">
+                  UPLOAD · CROP · 78 EDITORIAL LAYOUTS
                 </div>
               </div>
             </button>
-          ) : (
+          ) : !exportMode ? (
             <span className="text-[10px] f-mono tracking-[0.2em] text-zinc-300">BLANK PAGE</span>
-          )}
+          ) : null}
           <span
             className={`absolute bottom-2.5 ${side === 'left' ? 'left-3.5' : 'right-3.5'} text-[9px] f-mono text-zinc-300`}
           >
@@ -341,44 +369,1320 @@ export default function PageRenderer({
 
     const interactiveCls = showInteractive
       ? sel
-        ? 'z-20 ring-2 ring-[#b5a690] ring-offset-2 ring-offset-[#faf8f4] shadow-[0_12px_28px_-6px_rgba(62,52,38,0.28)] cursor-pointer'
-        : 'z-10 hover:ring-1 hover:ring-[#b5a690]/60 cursor-pointer'
+        ? 'group z-20 ring-2 ring-[#b5a690] ring-offset-2 ring-offset-[#faf8f4] shadow-[0_12px_28px_-6px_rgba(62,52,38,0.28)] cursor-pointer'
+        : 'group z-10 hover:ring-1 hover:ring-[#b5a690]/60 cursor-pointer'
       : 'z-10';
+
+    const fillFull = aspectCls === 'w-full h-full' || aspectCls.includes('h-full');
 
     return (
       <div
         onClick={(e) => showInteractive && onSelectPhoto?.(side, pIdx, e)}
-        className={`relative ${interactiveCls} transition-all duration-200 ${frameClass} ${
-          aspectCls === 'w-full h-full' ? 'w-full h-full' : ''
+        className={`relative ${interactiveCls} transition-all duration-200 ${
+          fillFull ? 'w-full h-full' : ''
         }`}
         style={{
           transform: `rotate(${tilt}deg) scale(${cScale})`,
           transformOrigin: 'center'
         }}
       >
-        <div className={`${aspectCls} w-full overflow-hidden bg-black/5`}>
-          <img
-            src={resolvePhotoSrc(ph.img)}
-            alt={ph.caption || `photo-${pIdx + 1}`}
-            style={{ objectPosition: `${fx}% ${fy}%` }}
-            className="w-full h-full object-cover block pointer-events-none select-none"
-          />
+        <div className={`${frameClass} ${fillFull ? 'w-full h-full' : ''}`}>
+          <div className={`${aspectCls} w-full overflow-hidden bg-black/5`}>
+            <img
+              src={resolvePhotoSrc(ph.img)}
+              alt={ph.caption || `photo-${pIdx + 1}`}
+              style={{ objectPosition: `${fx}% ${fy}%` }}
+              className="w-full h-full object-cover block pointer-events-none select-none"
+            />
+          </div>
         </div>
+        {showInteractive && onDeletePhoto && (
+          <button
+            type="button"
+            title={`删除第 ${pIdx + 1} 张照片`}
+            aria-label={`删除第 ${pIdx + 1} 张照片`}
+            onMouseDown={(e) => e.stopPropagation()}
+            onTouchStart={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.stopPropagation();
+              onDeletePhoto(side, pIdx);
+            }}
+            className={`absolute top-1.5 right-1.5 z-30 w-6 h-6 rounded-full bg-[#dc2626] hover:bg-[#b91c1c] text-white border-2 border-white flex items-center justify-center shadow-md cursor-pointer transition-opacity ${
+              sel
+                ? 'opacity-100 pointer-events-auto'
+                : 'opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto'
+            }`}
+          >
+            <X className="w-3.5 h-3.5 stroke-[2.5]" />
+          </button>
+        )}
       </div>
     );
   };
 
   let body = null;
 
-  // ================= 6 NEW HIGH-END EDITORIAL & TRENDY TEMPLATES =================
-  if (tpl.id === 'tokyo-issue') {
+  // ================= 15 CLEAN WHOLE-BOOK THEME TEMPLATES (ZERO FAKE COPY) =================
+  if (tpl.id === 'lazy-swiss-hero') {
+    body = (
+      <div className="w-full h-full p-7 flex flex-col justify-between gap-4 min-h-0" style={{ color: ink }}>
+        <div className={`border-t ${b20} pt-1.5 flex items-center justify-between text-[8px] f-mono opacity-45 shrink-0`}>
+          <span>{String(pageNum).padStart(2, '0')}</span>
+          <span className="w-8 h-px bg-current opacity-50" />
+        </div>
+        <div className="w-[86%] mx-auto my-auto">
+          {renderFramedPhoto(ps[0], 0, 'aspect-[4/4.6]', 'museum', 0)}
+        </div>
+        <div className={`border-b ${b20} pb-1.5 min-h-[14px] shrink-0`}>
+          {renderCaption(ps[0], dark, 0)}
+        </div>
+      </div>
+    );
+  } else if (tpl.id === 'lazy-swiss-duo') {
+    const idx1 = Math.min(1, ps.length - 1);
+    body = (
+      <div className="w-full h-full p-6 flex flex-col justify-between gap-3 min-h-0" style={{ color: ink }}>
+        <div className={`w-full h-px ${dark ? 'bg-white/20' : 'bg-zinc-900/15'} shrink-0`} />
+        <div className="grid grid-cols-12 gap-3.5 items-center my-auto min-h-0">
+          <div className="col-span-7 space-y-2 min-w-0">
+            {renderFramedPhoto(ps[0], 0, 'aspect-[3/4.2]', 'clean', 0)}
+            {renderCaption(ps[0], dark, 0)}
+          </div>
+          <div className="col-span-5 space-y-2 min-w-0 pt-6">
+            {renderFramedPhoto(ps[idx1], idx1, 'aspect-[4/3.6]', 'double', 0)}
+            {renderCaption(ps[idx1], dark, idx1)}
+          </div>
+        </div>
+        <div className={`w-full h-px ${dark ? 'bg-white/20' : 'bg-zinc-900/15'} shrink-0`} />
+      </div>
+    );
+  } else if (tpl.id === 'lazy-swiss-grid') {
+    const shown = ps.slice(0, 4);
+    body = (
+      <div className="w-full h-full p-5 flex flex-col justify-center gap-3 min-h-0" style={{ color: ink }}>
+        <div className={`grid ${shown.length === 3 ? 'grid-cols-12' : 'grid-cols-2'} gap-3 my-auto min-h-0`}>
+          {shown.length === 3 ? (
+            <>
+              <div className="col-span-12 space-y-1.5 min-w-0">
+                {renderFramedPhoto(shown[0], 0, 'aspect-[16/9.4]', 'clean', 0)}
+                {renderCaption(shown[0], dark, 0)}
+              </div>
+              <div className="col-span-6 space-y-1 min-w-0">
+                {renderFramedPhoto(shown[1], 1, 'aspect-[4/3.3]', 'clean', 0)}
+                {renderCaption(shown[1], dark, 1)}
+              </div>
+              <div className="col-span-6 space-y-1 min-w-0">
+                {renderFramedPhoto(shown[2], 2, 'aspect-[4/3.3]', 'clean', 0)}
+                {renderCaption(shown[2], dark, 2)}
+              </div>
+            </>
+          ) : (
+            shown.map((ph, i) => (
+              <div key={i} className="space-y-1 min-w-0">
+                <div className="text-[7.5px] f-mono opacity-40">0{i + 1}</div>
+                {renderFramedPhoto(ph, i, 'aspect-[4/3.6]', 'clean', 0)}
+                {renderCaption(ph, dark, i)}
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+    );
+  } else if (tpl.id === 'lazy-vivid-block') {
+    const accentBars = ['#FACC15', '#FF5A5F', '#10B981', '#2563EB'];
+    const barColor = accentBars[pageNum % accentBars.length];
+    body = (
+      <div className="relative w-full h-full p-6 flex flex-col justify-center gap-3 min-h-0" style={{ color: ink }}>
+        <div
+          className="pointer-events-none absolute top-0 inset-x-0 h-2.5"
+          style={{ background: barColor }}
+        />
+        <div
+          className="pointer-events-none absolute bottom-5 right-5 w-14 h-2.5"
+          style={{ background: barColor }}
+        />
+        {ps.length >= 2 ? (
+          <div className="space-y-3.5 my-auto min-h-0">
+            <div className="w-[86%] space-y-1.5 min-w-0">
+              {renderFramedPhoto(ps[0], 0, 'aspect-[16/10.5]', 'vivid', -1.5)}
+              {renderCaption(ps[0], dark, 0)}
+            </div>
+            <div className="w-[78%] ml-auto space-y-1.5 min-w-0">
+              {renderFramedPhoto(ps[1], 1, 'aspect-[16/10.2]', 'vivid', 1.5)}
+              {renderCaption(ps[1], dark, 1)}
+            </div>
+          </div>
+        ) : (
+          <div className="w-[84%] mx-auto space-y-3 my-auto min-w-0">
+            {renderFramedPhoto(ps[0], 0, 'aspect-[3/3.8]', 'vivid', 0)}
+            {renderCaption(ps[0], dark, 0)}
+          </div>
+        )}
+      </div>
+    );
+  } else if (tpl.id === 'lazy-vivid-collage') {
+    const shown = ps.slice(0, 4);
+    const tilts = [-2, 2, -1.5, 1.5];
+    const accentCorner = pageNum % 2 === 0 ? '#FACC15' : '#FF5A5F';
+    body = (
+      <div className="relative w-full h-full p-5 flex flex-col justify-center gap-2.5 min-h-0" style={{ color: ink }}>
+        <div
+          className="pointer-events-none absolute left-0 top-6 bottom-6 w-2"
+          style={{ background: accentCorner }}
+        />
+        <div className={`grid ${shown.length === 3 ? 'grid-cols-12' : 'grid-cols-2'} gap-3 pl-2 my-auto min-h-0`}>
+          {shown.length === 3 ? (
+            <>
+              <div className="col-span-7 space-y-1.5 min-w-0">
+                {renderFramedPhoto(shown[0], 0, 'aspect-[3/4.2]', 'vivid', -1.5)}
+                {renderCaption(shown[0], dark, 0)}
+              </div>
+              <div className="col-span-5 flex flex-col justify-between gap-2.5 min-w-0">
+                <div className="space-y-1 min-w-0">
+                  {renderFramedPhoto(shown[1], 1, 'aspect-square', 'vivid', 2)}
+                  {renderCaption(shown[1], dark, 1)}
+                </div>
+                <div className="space-y-1 min-w-0">
+                  {renderFramedPhoto(shown[2], 2, 'aspect-square', 'vivid', -2)}
+                  {renderCaption(shown[2], dark, 2)}
+                </div>
+              </div>
+            </>
+          ) : (
+            shown.map((ph, i) => (
+              <div key={i} className="space-y-1 min-w-0">
+                {renderFramedPhoto(ph, i, 'aspect-[4/3.6]', 'vivid', tilts[i % tilts.length])}
+                {renderCaption(ph, dark, i)}
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+    );
+  } else if (tpl.id === 'lazy-journal-single') {
+    body = (
+      <div className="relative w-full h-full p-7 flex flex-col items-center justify-center gap-4 min-h-0" style={{ color: ink }}>
+        {/* Tasteful hand-drawn SVG corner flourishes */}
+        <svg className="pointer-events-none absolute inset-4 w-[calc(100%-32px)] h-[calc(100%-32px)] opacity-30" viewBox="0 0 320 440" preserveAspectRatio="none">
+          <path d="M12 28 Q14 12 30 12 M290 12 Q306 12 308 28 M12 412 Q14 428 30 428 M290 428 Q306 428 308 412" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+          <path d="M24 220 Q28 214 24 208" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
+        </svg>
+        <div className="w-[80%] relative">
+          {renderFramedPhoto(ps[0], 0, 'aspect-[4/4.4]', 'journal', -1.5)}
+        </div>
+        <div className="w-[80%] text-center min-w-0">{renderCaption(ps[0], dark, 0)}</div>
+      </div>
+    );
+  } else if (tpl.id === 'lazy-journal-duo') {
+    const idx1 = Math.min(1, ps.length - 1);
+    body = (
+      <div className="relative w-full h-full p-6 flex flex-col justify-between gap-3 min-h-0" style={{ color: ink }}>
+        <div className="grid grid-cols-12 gap-2 items-center my-auto min-h-0">
+          <div className="col-span-9 space-y-1.5 min-w-0">
+            {renderFramedPhoto(ps[0], 0, 'aspect-[4/3.1]', 'washi', -2.5)}
+            {renderCaption(ps[0], dark, 0)}
+          </div>
+          <div className="col-span-3 flex justify-center opacity-35 pointer-events-none">
+            <svg viewBox="0 0 36 36" className="w-7 h-7">
+              <path d="M18 4 Q19 16 32 18 Q19 20 18 32 Q17 20 4 18 Q17 16 18 4 Z" fill="none" stroke="currentColor" strokeWidth="1.4" />
+            </svg>
+          </div>
+        </div>
+        <div className="grid grid-cols-12 gap-2 items-center my-auto min-h-0">
+          <div className="col-span-3 flex justify-center opacity-35 pointer-events-none">
+            <svg viewBox="0 0 36 24" className="w-7 h-5">
+              <path d="M3 12 Q10 4 18 12 T33 12" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+            </svg>
+          </div>
+          <div className="col-span-9 space-y-1.5 min-w-0">
+            {renderFramedPhoto(ps[idx1], idx1, 'aspect-[4/3.1]', 'journal', 2.5)}
+            {renderCaption(ps[idx1], dark, idx1)}
+          </div>
+        </div>
+      </div>
+    );
+  } else if (tpl.id === 'lazy-journal-collage') {
+    const shown = ps.slice(0, 4);
+    const frms = ['washi', 'polaroid', 'journal', 'stamp'];
+    const tilts = [-2.5, 2.5, 2, -2];
+    body = (
+      <div className="w-full h-full p-5 flex flex-col justify-center gap-3 min-h-0" style={{ color: ink }}>
+        <div className={`grid ${shown.length === 3 ? 'grid-cols-12' : 'grid-cols-2'} gap-3 my-auto min-h-0`}>
+          {shown.length === 3 ? (
+            <>
+              <div className="col-span-12 w-[84%] mx-auto space-y-1 min-w-0">
+                {renderFramedPhoto(shown[0], 0, 'aspect-[16/9.6]', 'washi', -1.5)}
+                {renderCaption(shown[0], dark, 0)}
+              </div>
+              <div className="col-span-6 space-y-1 min-w-0">
+                {renderFramedPhoto(shown[1], 1, 'aspect-[4/3.4]', 'polaroid', -2.5)}
+                {renderCaption(shown[1], dark, 1)}
+              </div>
+              <div className="col-span-6 space-y-1 min-w-0">
+                {renderFramedPhoto(shown[2], 2, 'aspect-[4/3.4]', 'journal', 2.5)}
+                {renderCaption(shown[2], dark, 2)}
+              </div>
+            </>
+          ) : (
+            shown.map((ph, i) => (
+              <div key={i} className="space-y-1 min-w-0">
+                {renderFramedPhoto(ph, i, 'aspect-[4/3.3]', frms[i % frms.length], tilts[i % tilts.length])}
+                {renderCaption(ph, dark, i)}
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+    );
+  } else if (tpl.id === 'lazy-y2k-window') {
+    const chromeBorder = dark ? 'border-slate-300/60 bg-slate-900/55' : 'border-slate-700/75 bg-white/85';
+    const titleBarBg = dark
+      ? 'bg-gradient-to-r from-indigo-500/80 via-sky-500/75 to-slate-700/80'
+      : 'bg-gradient-to-r from-slate-200 via-blue-100 to-indigo-100';
+    body = (
+      <div className="relative w-full h-full p-5 flex flex-col justify-center gap-3 min-h-0" style={{ color: ink }}>
+        {/* Subtle Y2K chrome corner sparkles */}
+        <svg className="pointer-events-none absolute top-3 right-4 w-5 h-5 opacity-60" viewBox="0 0 24 24">
+          <path d="M12 1 Q12 12 1 12 Q12 12 12 23 Q12 12 23 12 Q12 12 12 1 Z" fill="currentColor" />
+        </svg>
+        <div className={`rounded-[5px] border ${chromeBorder} shadow-[4px_4px_0_rgba(30,41,59,0.22)] overflow-hidden flex flex-col min-h-0`}>
+          <div className={`h-5 px-2.5 border-b ${dark ? 'border-slate-400/40' : 'border-slate-700/60'} ${titleBarBg} flex items-center justify-between shrink-0`}>
+            <div className="flex items-center gap-1">
+              <span className="w-2 h-2 rounded-full bg-rose-400 border border-black/20" />
+              <span className="w-2 h-2 rounded-full bg-amber-300 border border-black/20" />
+              <span className="w-2 h-2 rounded-full bg-emerald-400 border border-black/20" />
+            </div>
+            <div className="flex items-center gap-1 opacity-60">
+              <span className="w-2 h-0.5 bg-current" />
+              <span className="w-2 h-2 border border-current" />
+            </div>
+          </div>
+          <div className="p-2.5 space-y-2.5">
+            {ps.length >= 2 ? (
+              <>
+                <div className="space-y-1 min-w-0">
+                  {renderFramedPhoto(ps[0], 0, 'aspect-[16/9]', 'y2k', 0)}
+                  {renderCaption(ps[0], dark, 0)}
+                </div>
+                <div className="space-y-1 min-w-0">
+                  {renderFramedPhoto(ps[1], 1, 'aspect-[16/9]', 'y2k', 0)}
+                  {renderCaption(ps[1], dark, 1)}
+                </div>
+              </>
+            ) : (
+              <div className="space-y-2 min-w-0">
+                {renderFramedPhoto(ps[0], 0, 'aspect-[4/4.5]', 'y2k', 0)}
+                {renderCaption(ps[0], dark, 0)}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  } else if (tpl.id === 'lazy-y2k-grid') {
+    const shown = ps.slice(0, 4);
+    body = (
+      <div className="relative w-full h-full p-5 flex flex-col justify-center gap-2.5 min-h-0" style={{ color: ink }}>
+        <div className="pointer-events-none flex items-center justify-between px-1 opacity-55">
+          <span className="w-3 h-3 border-t-2 border-l-2 border-current" />
+          <span className="w-3 h-3 border-t-2 border-r-2 border-current" />
+        </div>
+        <div className={`grid ${shown.length === 3 ? 'grid-cols-12' : 'grid-cols-2'} gap-2.5 my-auto min-h-0`}>
+          {shown.length === 3 ? (
+            <>
+              <div className="col-span-12 space-y-1 min-w-0">
+                {renderFramedPhoto(shown[0], 0, 'aspect-[16/9.6]', 'y2k', 0)}
+                {renderCaption(shown[0], dark, 0)}
+              </div>
+              <div className="col-span-6 space-y-1 min-w-0">
+                {renderFramedPhoto(shown[1], 1, 'aspect-[4/3.6]', 'y2k', 0)}
+                {renderCaption(shown[1], dark, 1)}
+              </div>
+              <div className="col-span-6 space-y-1 min-w-0">
+                {renderFramedPhoto(shown[2], 2, 'aspect-[4/3.6]', 'y2k', 0)}
+                {renderCaption(shown[2], dark, 2)}
+              </div>
+            </>
+          ) : (
+            shown.map((ph, i) => (
+              <div key={i} className="space-y-1 min-w-0">
+                {renderFramedPhoto(ph, i, 'aspect-[4/3.7]', 'y2k', 0)}
+                {renderCaption(ph, dark, i)}
+              </div>
+            ))
+          )}
+        </div>
+        <div className="pointer-events-none flex items-center justify-between px-1 opacity-55">
+          <span className="w-3 h-3 border-b-2 border-l-2 border-current" />
+          <span className="w-3 h-3 border-b-2 border-r-2 border-current" />
+        </div>
+      </div>
+    );
+  } else if (tpl.id === 'lazy-couple-cinema') {
+    body = (
+      <div className="relative w-full h-full p-6 flex flex-col justify-center gap-4 min-h-0" style={{ color: ink }}>
+        {/* Delicate double-hairline letterpress border */}
+        <div className={`pointer-events-none absolute inset-3.5 border ${b20}`} />
+        <div className={`pointer-events-none absolute inset-[18px] border ${b15}`} />
+        {ps.length >= 2 ? (
+          <div className="relative z-10 px-2 space-y-4 my-auto min-h-0">
+            <div className="space-y-1.5 min-w-0">
+              {renderFramedPhoto(ps[0], 0, 'aspect-[16/9.4]', 'clean', 0)}
+              {renderCaption(ps[0], dark, 0)}
+            </div>
+            <div className="flex justify-center opacity-35 pointer-events-none">
+              <span className="w-10 h-px bg-current" />
+            </div>
+            <div className="space-y-1.5 min-w-0">
+              {renderFramedPhoto(ps[1], 1, 'aspect-[16/9.4]', 'clean', 0)}
+              {renderCaption(ps[1], dark, 1)}
+            </div>
+          </div>
+        ) : (
+          <div className="relative z-10 px-2 space-y-3 my-auto min-h-0">
+            {renderFramedPhoto(ps[0], 0, 'aspect-[16/10.5]', 'double', 0)}
+            <div className="text-center min-w-0">{renderCaption(ps[0], dark, 0)}</div>
+          </div>
+        )}
+      </div>
+    );
+  } else if (tpl.id === 'lazy-couple-arch') {
+    const shown = ps.slice(0, 4);
+    body = (
+      <div className="relative w-full h-full p-6 flex flex-col justify-center gap-3 min-h-0" style={{ color: ink }}>
+        <div className={`pointer-events-none absolute inset-3.5 border ${b15}`} />
+        {shown.length === 2 ? (
+          <div className="relative z-10 grid grid-cols-2 gap-3.5 items-center my-auto min-h-0">
+            <div className="space-y-1.5 -mt-3 min-w-0">
+              {renderFramedPhoto(shown[0], 0, 'aspect-[3/4.1]', 'arch', 0)}
+              {renderCaption(shown[0], dark, 0)}
+            </div>
+            <div className="space-y-1.5 mt-4 min-w-0">
+              {renderFramedPhoto(shown[1], 1, 'aspect-[3/4.1]', 'arch', 0)}
+              {renderCaption(shown[1], dark, 1)}
+            </div>
+          </div>
+        ) : shown.length === 3 ? (
+          <div className="relative z-10 grid grid-cols-12 gap-3 items-center my-auto min-h-0">
+            <div className="col-span-7 space-y-1.5 min-w-0">
+              {renderFramedPhoto(shown[0], 0, 'aspect-[3/4.3]', 'arch', 0)}
+              {renderCaption(shown[0], dark, 0)}
+            </div>
+            <div className="col-span-5 flex flex-col gap-3 min-w-0">
+              <div className="space-y-1 min-w-0">
+                {renderFramedPhoto(shown[1], 1, 'aspect-square', 'oval', 0)}
+                {renderCaption(shown[1], dark, 1)}
+              </div>
+              <div className="space-y-1 min-w-0">
+                {renderFramedPhoto(shown[2], 2, 'aspect-[4/3.2]', 'double', 0)}
+                {renderCaption(shown[2], dark, 2)}
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="relative z-10 grid grid-cols-2 gap-3 my-auto min-h-0">
+            {shown.map((ph, i) => (
+              <div key={i} className="space-y-1 min-w-0">
+                {renderFramedPhoto(ph, i, 'aspect-[4/3.7]', i % 2 === 0 ? 'arch' : 'double', 0)}
+                {renderCaption(ph, dark, i)}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  } else if (tpl.id === 'lazy-film-single') {
+    const frameCode = `${String(pageNum).padStart(2, '0')}A`;
+    body = (
+      <div className="w-full h-full p-6 flex flex-col justify-center gap-3 min-h-0" style={{ color: ink }}>
+        <div className="w-[86%] mx-auto space-y-2 my-auto min-w-0">
+          <div className="flex items-center justify-between text-[8px] f-mono opacity-55 tracking-[0.2em]">
+            <span>▸ {frameCode}</span>
+            <span>35MM</span>
+          </div>
+          {renderFramedPhoto(ps[0], 0, 'aspect-[4/4.2]', 'film-clean', 0)}
+          <div className="min-w-0">{renderCaption(ps[0], dark, 0)}</div>
+        </div>
+      </div>
+    );
+  } else if (tpl.id === 'lazy-film-strip') {
+    const shown = ps.slice(0, 3);
+    const baseNum = (pageNum - 1) * 3;
+    body = (
+      <div className="w-full h-full p-5 flex flex-col justify-center gap-2.5 min-h-0" style={{ color: ink }}>
+        {shown.map((ph, i) => {
+          const code = `${String(baseNum + i + 1).padStart(2, '0')}A`;
+          return (
+            <div key={i} className="grid grid-cols-12 gap-2.5 items-center min-w-0">
+              <div className="col-span-2 text-right text-[8px] f-mono opacity-50 tracking-widest">
+                {code}
+              </div>
+              <div className="col-span-10 space-y-1 min-w-0">
+                {renderFramedPhoto(ph, i, shown.length === 2 ? 'aspect-[16/9.4]' : 'aspect-[16/6.8]', 'film-clean', 0)}
+                {renderCaption(ph, dark, i)}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    );
+  } else if (tpl.id === 'lazy-film-contact') {
+    const shown = ps.slice(0, 4);
+    const baseNum = (pageNum - 1) * 4;
+    body = (
+      <div className="w-full h-full p-5 flex flex-col justify-center gap-3 min-h-0" style={{ color: ink }}>
+        <div className="grid grid-cols-2 gap-3 my-auto min-h-0">
+          {shown.map((ph, i) => {
+            const code = `${String(baseNum + i + 1).padStart(2, '0')}A`;
+            return (
+              <div key={i} className="space-y-1 min-w-0">
+                <div className="text-[7.5px] f-mono opacity-55 tracking-[0.18em]">▸ {code}</div>
+                {renderFramedPhoto(ph, i, 'aspect-[4/3.4]', 'film-clean', 0)}
+                {renderCaption(ph, dark, i)}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+  // ================= 17 ADDITIONAL VARIED LAZY-MODE TEMPLATES =================
+  else if (tpl.id === 'lazy-swiss-bleed') {
+    body = (
+      <div className="relative w-full h-full overflow-hidden">
+        <div className="w-full h-full">{renderFramedPhoto(ps[0], 0, 'w-full h-full', 'clean', 0)}</div>
+        <div className="pointer-events-none absolute inset-3 border border-white/25 z-20" />
+        <span className="pointer-events-none absolute top-4 left-5 z-20 text-[8px] f-mono tracking-[0.22em] text-white/75">
+          PL. {String(pageNum).padStart(2, '0')}
+        </span>
+        {ps[0]?.caption?.trim() && (
+          <div className="absolute bottom-5 left-5 right-5 z-40">{renderCaption(ps[0], true, 0)}</div>
+        )}
+      </div>
+    );
+  } else if (tpl.id === 'lazy-swiss-split') {
+    const idx1 = Math.min(1, ps.length - 1);
+    body = (
+      <div className="w-full h-full p-6 flex flex-col justify-between gap-3 min-h-0" style={{ color: ink }}>
+        <div className="flex items-center justify-between text-[7.5px] f-mono opacity-45 shrink-0">
+          <span>{String(pageNum).padStart(2, '0')}</span>
+          <span className="flex-1 mx-3 h-px bg-current opacity-35" />
+          <span>PLATE</span>
+        </div>
+        <div className="grid grid-cols-12 gap-3 items-stretch my-auto min-h-0">
+          <div className="col-span-5 flex flex-col justify-start space-y-2 min-w-0">
+            {renderFramedPhoto(ps[0], 0, 'aspect-[3/4.2]', 'museum', 0)}
+            {renderCaption(ps[0], dark, 0)}
+          </div>
+          <div className="col-span-7 flex flex-col justify-end pt-8 space-y-2 min-w-0 border-l pl-3" style={{ borderColor: dark ? 'rgba(255,255,255,0.14)' : 'rgba(24,24,27,0.12)' }}>
+            {renderFramedPhoto(ps[idx1], idx1, 'aspect-[4/4.3]', 'clean', 0)}
+            {renderCaption(ps[idx1], dark, idx1)}
+          </div>
+        </div>
+      </div>
+    );
+  } else if (tpl.id === 'lazy-swiss-trio') {
+    const shown = ps.slice(0, 3);
+    body = (
+      <div className="w-full h-full p-5 flex flex-col justify-center gap-2.5 min-h-0" style={{ color: ink }}>
+        <div className="grid grid-cols-12 gap-3 items-center my-auto min-h-0">
+          <div className="col-span-7 space-y-1.5 min-w-0">
+            {renderFramedPhoto(shown[0], 0, 'aspect-[3/4.8]', 'museum', 0)}
+            {renderCaption(shown[0], dark, 0)}
+          </div>
+          <div className="col-span-5 flex flex-col gap-3 min-w-0">
+            {shown[1] && (
+              <div className="space-y-1 min-w-0">
+                {renderFramedPhoto(shown[1], 1, 'aspect-[4/3.6]', 'clean', 0)}
+                {renderCaption(shown[1], dark, 1)}
+              </div>
+            )}
+            {shown[2] && (
+              <div className="space-y-1 min-w-0">
+                {renderFramedPhoto(shown[2], 2, 'aspect-[4/3.6]', 'double', 0)}
+                {renderCaption(shown[2], dark, 2)}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  } else if (tpl.id === 'lazy-swiss-mosaic') {
+    const shown = ps.slice(0, 4);
+    body = (
+      <div className="w-full h-full p-5 flex flex-col justify-center gap-3 min-h-0" style={{ color: ink }}>
+        <div className="space-y-2.5 my-auto min-h-0">
+          <div className="space-y-1 min-w-0">
+            {renderFramedPhoto(shown[0], 0, 'aspect-[16/10.5]', 'museum', 0)}
+            {renderCaption(shown[0], dark, 0)}
+          </div>
+          <div className="grid grid-cols-3 gap-2 min-w-0">
+            {shown.slice(1, 4).map((ph, idx) => (
+              <div key={idx + 1} className="space-y-1 min-w-0">
+                {renderFramedPhoto(ph, idx + 1, 'aspect-[3/3.6]', 'clean', 0)}
+                {renderCaption(ph, dark, idx + 1)}
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  } else if (tpl.id === 'lazy-vivid-poster') {
+    const cornerCols = ['#2563EB', '#E63946', '#10B981', '#F59E0B'];
+    const c1 = cornerCols[pageNum % cornerCols.length];
+    const c2 = cornerCols[(pageNum + 2) % cornerCols.length];
+    body = (
+      <div className="relative w-full h-full p-6 flex flex-col items-center justify-center gap-3 min-h-0" style={{ color: ink }}>
+        <div className="pointer-events-none absolute top-4 left-4 w-10 h-3" style={{ background: c1 }} />
+        <div className="pointer-events-none absolute bottom-4 right-4 w-3 h-12" style={{ background: c2 }} />
+        <div className="pointer-events-none absolute inset-4 border-2 border-zinc-900/15" />
+        <div className="w-[82%] space-y-2.5 my-auto min-w-0">
+          {renderFramedPhoto(ps[0], 0, 'aspect-[3/3.9]', 'vivid', pageNum % 2 === 0 ? -1.8 : 1.8)}
+          {renderCaption(ps[0], dark, 0)}
+        </div>
+      </div>
+    );
+  } else if (tpl.id === 'lazy-vivid-diagonal') {
+    const idx1 = Math.min(1, ps.length - 1);
+    const stripeCol = pageNum % 2 === 0 ? '#FACC15' : '#38BDF8';
+    body = (
+      <div className="relative w-full h-full p-5 flex flex-col justify-between gap-2 min-h-0" style={{ color: ink }}>
+        <div className="pointer-events-none absolute right-0 top-12 w-3 h-28" style={{ background: stripeCol }} />
+        <div className="pointer-events-none absolute left-0 bottom-12 w-3 h-24 bg-[#FF5A5F]" />
+        <div className="w-[74%] mt-2 space-y-1.5 min-w-0">
+          {renderFramedPhoto(ps[0], 0, 'aspect-[4/3.3]', 'vivid', -2.5)}
+          {renderCaption(ps[0], dark, 0)}
+        </div>
+        <div className="w-[74%] ml-auto mb-2 space-y-1.5 min-w-0">
+          {renderFramedPhoto(ps[idx1], idx1, 'aspect-[4/3.3]', 'vivid', 2.5)}
+          {renderCaption(ps[idx1], dark, idx1)}
+        </div>
+      </div>
+    );
+  } else if (tpl.id === 'lazy-vivid-strip') {
+    const shown = ps.slice(0, 4);
+    const barCol = pageNum % 2 === 0 ? '#10B981' : '#FACC15';
+    body = (
+      <div className="relative w-full h-full p-5 flex flex-col justify-center gap-2.5 min-h-0" style={{ color: ink }}>
+        <div className="pointer-events-none absolute bottom-0 inset-x-0 h-2.5" style={{ background: barCol }} />
+        {shown.length === 3 ? (
+          <div className="flex flex-col gap-2.5 my-auto min-h-0">
+            {shown.map((ph, i) => (
+              <div key={i} className={`w-[88%] ${i === 1 ? 'ml-auto' : ''} space-y-1 min-w-0`}>
+                {renderFramedPhoto(ph, i, 'aspect-[16/7.4]', 'vivid', i === 1 ? 1.2 : -1.2)}
+                {renderCaption(ph, dark, i)}
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="space-y-2.5 my-auto min-h-0">
+            <div className="space-y-1 min-w-0">
+              {renderFramedPhoto(shown[0], 0, 'aspect-[16/9.6]', 'vivid', -1)}
+              {renderCaption(shown[0], dark, 0)}
+            </div>
+            <div className="grid grid-cols-3 gap-2 min-w-0">
+              {shown.slice(1, 4).map((ph, idx) => (
+                <div key={idx + 1} className="space-y-1 min-w-0">
+                  {renderFramedPhoto(ph, idx + 1, 'aspect-[3/3.6]', 'vivid', idx === 1 ? 1.5 : -1.5)}
+                  {renderCaption(ph, dark, idx + 1)}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  } else if (tpl.id === 'lazy-journal-polaroid') {
+    body = (
+      <div className="relative w-full h-full p-7 flex flex-col items-center justify-center gap-3 min-h-0" style={{ color: ink }}>
+        <div className={`pointer-events-none absolute inset-4 border border-dashed ${b20}`} />
+        <div className="w-[78%] relative space-y-2 my-auto min-w-0">
+          <div className="pointer-events-none absolute -top-2.5 left-4 w-12 h-3.5 bg-[#e6dbc5]/80 -rotate-12 z-30 shadow-sm" />
+          <div className="pointer-events-none absolute -bottom-1 right-3 w-11 h-3.5 bg-[#d9e2dc]/75 rotate-12 z-30 shadow-sm" />
+          {renderFramedPhoto(ps[0], 0, 'aspect-[4/4.3]', 'polaroid', pageNum % 2 === 0 ? -2.2 : 2.2)}
+          <div className="text-center">{renderCaption(ps[0], dark, 0)}</div>
+        </div>
+      </div>
+    );
+  } else if (tpl.id === 'lazy-journal-scrap') {
+    const shown = ps.slice(0, 3);
+    body = (
+      <div className="relative w-full h-full p-5 flex flex-col justify-center gap-3 min-h-0" style={{ color: ink }}>
+        <svg className="pointer-events-none absolute inset-3 w-[calc(100%-24px)] h-[calc(100%-24px)] opacity-25" viewBox="0 0 320 440" preserveAspectRatio="none">
+          <rect x="6" y="6" width="308" height="428" rx="14" fill="none" stroke="currentColor" strokeWidth="1.4" strokeDasharray="5 5" />
+        </svg>
+        {shown.length === 2 ? (
+          <div className="relative flex flex-col justify-center gap-2 my-auto min-h-0">
+            <div className="w-[76%] space-y-1 min-w-0">
+              {renderFramedPhoto(shown[0], 0, 'aspect-[4/3.6]', 'polaroid', -3)}
+              {renderCaption(shown[0], dark, 0)}
+            </div>
+            <div className="w-[72%] ml-auto -mt-4 space-y-1 min-w-0">
+              {renderFramedPhoto(shown[1], 1, 'aspect-[4/3.4]', 'washi', 3)}
+              {renderCaption(shown[1], dark, 1)}
+            </div>
+          </div>
+        ) : (
+          <div className="grid grid-cols-12 gap-2.5 items-center my-auto min-h-0">
+            <div className="col-span-7 space-y-1.5 min-w-0">
+              {renderFramedPhoto(shown[0], 0, 'aspect-[3/4.3]', 'journal', -2)}
+              {renderCaption(shown[0], dark, 0)}
+            </div>
+            <div className="col-span-5 flex flex-col gap-2.5 min-w-0">
+              <div className="space-y-1 min-w-0">
+                {renderFramedPhoto(shown[1], 1, 'aspect-[4/3.7]', 'polaroid', 2.5)}
+                {renderCaption(shown[1], dark, 1)}
+              </div>
+              <div className="space-y-1 min-w-0">
+                {renderFramedPhoto(shown[2], 2, 'aspect-[4/3.5]', 'stamp', -2.5)}
+                {renderCaption(shown[2], dark, 2)}
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  } else if (tpl.id === 'lazy-journal-strip') {
+    const shown = ps.slice(0, 4);
+    body = (
+      <div className="w-full h-full p-5 flex flex-col justify-center gap-2.5 min-h-0" style={{ color: ink }}>
+        {shown.length === 3 ? (
+          <div className="flex flex-col gap-2.5 my-auto min-h-0">
+            {shown.map((ph, i) => (
+              <div key={i} className={`w-[86%] ${i % 2 === 1 ? 'ml-auto' : ''} space-y-1 min-w-0`}>
+                {renderFramedPhoto(ph, i, 'aspect-[16/7.4]', i === 1 ? 'washi' : 'journal', i === 1 ? 1.8 : -1.8)}
+                {renderCaption(ph, dark, i)}
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="space-y-2.5 my-auto min-h-0">
+            <div className="w-[88%] mx-auto space-y-1 min-w-0">
+              {renderFramedPhoto(shown[0], 0, 'aspect-[16/9.4]', 'washi', -1.5)}
+              {renderCaption(shown[0], dark, 0)}
+            </div>
+            <div className="grid grid-cols-3 gap-2 min-w-0">
+              {shown.slice(1, 4).map((ph, idx) => (
+                <div key={idx + 1} className="space-y-1 min-w-0">
+                  {renderFramedPhoto(ph, idx + 1, 'aspect-[3/3.8]', idx === 1 ? 'polaroid' : 'journal', idx === 1 ? 2 : -2)}
+                  {renderCaption(ph, dark, idx + 1)}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  } else if (tpl.id === 'lazy-y2k-inset') {
+    const chromeBorder = dark ? 'border-slate-300/60 bg-slate-900/55' : 'border-slate-700/75 bg-white/85';
+    const titleBarBg = dark
+      ? 'bg-gradient-to-r from-sky-500/80 via-indigo-500/75 to-fuchsia-500/70'
+      : 'bg-gradient-to-r from-sky-100 via-indigo-100 to-pink-100';
+    body = (
+      <div className="relative w-full h-full p-5 flex flex-col justify-center gap-2 min-h-0" style={{ color: ink }}>
+        <div className={`w-[88%] rounded-[4px] border ${chromeBorder} shadow-[4px_4px_0_rgba(30,41,59,0.22)] overflow-hidden`}>
+          <div className={`h-5 px-2 border-b ${dark ? 'border-slate-400/40' : 'border-slate-700/60'} ${titleBarBg} flex items-center justify-between`}>
+            <span className="f-mono text-[7px] tracking-widest opacity-80">IMG_0{pageNum}.JPG</span>
+            <span className="f-mono text-[8px] opacity-75">▪ ×</span>
+          </div>
+          <div className="p-2">
+            {renderFramedPhoto(ps[0], 0, ps.length >= 2 ? 'aspect-[4/3.8]' : 'aspect-[4/4.6]', 'y2k', 0)}
+            {renderCaption(ps[0], dark, 0)}
+          </div>
+        </div>
+        {ps[1] && (
+          <div className={`w-[58%] ml-auto -mt-12 relative z-20 rounded-[4px] border ${chromeBorder} shadow-[4px_4px_0_rgba(30,41,59,0.28)] overflow-hidden`}>
+            <div className={`h-4 px-2 border-b ${dark ? 'border-slate-400/40' : 'border-slate-700/60'} ${titleBarBg} flex items-center justify-between`}>
+              <span className="f-mono text-[6.5px] tracking-widest opacity-80">ZOOM // 2X</span>
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+            </div>
+            <div className="p-1.5">
+              {renderFramedPhoto(ps[1], 1, 'aspect-[4/3.2]', 'y2k', 0)}
+              {renderCaption(ps[1], dark, 1)}
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  } else if (tpl.id === 'lazy-y2k-strip') {
+    const shown = ps.slice(0, 3);
+    body = (
+      <div className="relative w-full h-full p-5 flex flex-col justify-center gap-2.5 min-h-0" style={{ color: ink }}>
+        <div className="pointer-events-none flex items-center justify-between text-[7.5px] f-mono opacity-60 px-1">
+          <span>[ CCD · REC ]</span>
+          <span>F/2.8</span>
+        </div>
+        <div className="flex flex-col gap-2.5 my-auto min-h-0">
+          {shown.map((ph, i) => (
+            <div key={i} className="space-y-1 min-w-0">
+              {renderFramedPhoto(ph, i, shown.length === 2 ? 'aspect-[16/9.6]' : 'aspect-[16/7.1]', 'y2k', 0)}
+              {renderCaption(ph, dark, i)}
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  } else if (tpl.id === 'lazy-couple-oval') {
+    body = (
+      <div className="relative w-full h-full p-6 flex flex-col justify-center gap-3.5 min-h-0" style={{ color: ink }}>
+        <div className={`pointer-events-none absolute inset-3.5 border ${b20}`} />
+        {ps.length >= 2 ? (
+          <div className="relative z-10 flex flex-col items-center gap-3 my-auto min-h-0">
+            <div className="w-[62%] space-y-1 min-w-0">
+              {renderFramedPhoto(ps[0], 0, 'aspect-[3/3.3]', 'oval', 0)}
+              <div className="text-center">{renderCaption(ps[0], dark, 0)}</div>
+            </div>
+            <div className="flex items-center gap-2 opacity-40 pointer-events-none">
+              <span className="w-8 h-px bg-current" />
+              <span className="text-[9px]">✦</span>
+              <span className="w-8 h-px bg-current" />
+            </div>
+            <div className="w-[82%] space-y-1 min-w-0">
+              {renderFramedPhoto(ps[1], 1, 'aspect-[16/9.2]', 'double', 0)}
+              <div className="text-center">{renderCaption(ps[1], dark, 1)}</div>
+            </div>
+          </div>
+        ) : (
+          <div className="relative z-10 w-[72%] mx-auto space-y-3 my-auto min-w-0">
+            {renderFramedPhoto(ps[0], 0, 'aspect-[3/3.8]', 'oval', 0)}
+            <div className="text-center">{renderCaption(ps[0], dark, 0)}</div>
+          </div>
+        )}
+      </div>
+    );
+  } else if (tpl.id === 'lazy-couple-panoramic') {
+    const shown = ps.slice(0, 3);
+    body = (
+      <div className="relative w-full h-full p-6 flex flex-col justify-center gap-3 min-h-0" style={{ color: ink }}>
+        <div className={`pointer-events-none absolute inset-3.5 border ${b15}`} />
+        <div className="relative z-10 space-y-3 my-auto min-h-0">
+          <div className="space-y-1 min-w-0">
+            {renderFramedPhoto(shown[0], 0, 'aspect-[16/9.2]', 'double', 0)}
+            {renderCaption(shown[0], dark, 0)}
+          </div>
+          {shown.length === 2 ? (
+            <div className="w-[74%] mx-auto space-y-1 min-w-0">
+              {renderFramedPhoto(shown[1], 1, 'aspect-[4/3.6]', 'arch', 0)}
+              <div className="text-center">{renderCaption(shown[1], dark, 1)}</div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-3 min-w-0">
+              {shown.slice(1, 3).map((ph, idx) => (
+                <div key={idx + 1} className="space-y-1 min-w-0">
+                  {renderFramedPhoto(ph, idx + 1, 'aspect-[3/3.8]', idx === 0 ? 'arch' : 'oval', 0)}
+                  {renderCaption(ph, dark, idx + 1)}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  } else if (tpl.id === 'lazy-film-bleed') {
+    const frameCode = `${String(pageNum).padStart(2, '0')}A`;
+    body = (
+      <div className="relative w-full h-full p-4 bg-[#121316] flex flex-col justify-between gap-2 min-h-0 text-[#f0d28a]">
+        <div className="flex items-center justify-between text-[8px] f-mono tracking-[0.22em] opacity-75 border-b border-dashed border-white/25 pb-1 shrink-0">
+          <span>▸ {frameCode}</span>
+          <span>35MM · ARCHIVE</span>
+        </div>
+        <div className="flex-1 min-h-0">
+          {renderFramedPhoto(ps[0], 0, 'w-full h-full', 'clean', 0)}
+        </div>
+        <div className="flex items-center justify-between text-[7.5px] f-mono tracking-[0.2em] opacity-65 border-t border-dashed border-white/25 pt-1 shrink-0">
+          <span>EXP {String(pageNum).padStart(2, '0')}</span>
+          <span>ISO 400</span>
+        </div>
+        {ps[0]?.caption?.trim() && (
+          <div className="absolute bottom-8 left-6 right-6 z-40">{renderCaption(ps[0], true, 0)}</div>
+        )}
+      </div>
+    );
+  } else if (tpl.id === 'lazy-film-diptych') {
+    const idx1 = Math.min(1, ps.length - 1);
+    const code1 = `${String(pageNum * 2 - 1).padStart(2, '0')}A`;
+    const code2 = `${String(pageNum * 2).padStart(2, '0')}A`;
+    body = (
+      <div className="w-full h-full p-5 flex flex-col justify-center gap-2 min-h-0" style={{ color: ink }}>
+        <div className="grid grid-cols-2 gap-3 my-auto min-h-0">
+          <div className="space-y-1.5 min-w-0">
+            <div className="text-[7.5px] f-mono opacity-55 tracking-[0.18em]">▸ {code1}</div>
+            {renderFramedPhoto(ps[0], 0, 'aspect-[3/4.8]', 'film-clean', 0)}
+            {renderCaption(ps[0], dark, 0)}
+          </div>
+          <div className="space-y-1.5 pt-5 min-w-0">
+            <div className="text-[7.5px] f-mono opacity-55 tracking-[0.18em]">▸ {code2}</div>
+            {renderFramedPhoto(ps[idx1], idx1, 'aspect-[3/4.8]', 'film-clean', 0)}
+            {renderCaption(ps[idx1], dark, idx1)}
+          </div>
+        </div>
+      </div>
+    );
+  } else if (tpl.id === 'lazy-film-horizontal') {
+    const shown = ps.slice(0, 3);
+    const baseNum = (pageNum - 1) * 3;
+    body = (
+      <div className="w-full h-full p-5 flex flex-col justify-center gap-3 min-h-0" style={{ color: ink }}>
+        <div className="space-y-2.5 my-auto min-h-0">
+          <div className="space-y-1 min-w-0">
+            <div className="text-[7.5px] f-mono opacity-55 tracking-[0.18em]">
+              ▸ {String(baseNum + 1).padStart(2, '0')}A · WIDE
+            </div>
+            {renderFramedPhoto(shown[0], 0, 'aspect-[16/9.6]', 'film-clean', 0)}
+            {renderCaption(shown[0], dark, 0)}
+          </div>
+          <div className="grid grid-cols-2 gap-2.5 min-w-0">
+            {shown.slice(1, 3).map((ph, idx) => (
+              <div key={idx + 1} className="space-y-1 min-w-0">
+                <div className="text-[7px] f-mono opacity-50 tracking-[0.16em]">
+                  ▸ {String(baseNum + idx + 2).padStart(2, '0')}A
+                </div>
+                {renderFramedPhoto(ph, idx + 1, 'aspect-[4/3.6]', 'film-clean', 0)}
+                {renderCaption(ph, dark, idx + 1)}
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
+  // ================= 18 ADDITIONAL HIGH-CRAFT LAZY-MODE TEMPLATES =================
+  else if (tpl.id === 'lazy-swiss-offset') {
+    const idx1 = Math.min(1, ps.length - 1);
+    body = (
+      <div className="w-full h-full p-6 flex flex-col justify-between gap-3 min-h-0" style={{ color: ink }}>
+        <div className={`border-b ${b20} pb-1.5 flex items-center justify-between text-[7.5px] f-mono opacity-45 shrink-0`}>
+          <span>PL. {String(pageNum).padStart(2, '0')}</span>
+          <span>OFFSET STUDY</span>
+        </div>
+        {ps.length >= 2 ? (
+          <div className="space-y-3.5 my-auto min-h-0">
+            <div className="w-[74%] ml-auto space-y-1 min-w-0">
+              {renderFramedPhoto(ps[0], 0, 'aspect-[16/10.5]', 'museum', 0)}
+              {renderCaption(ps[0], dark, 0)}
+            </div>
+            <div className="w-[74%] mr-auto space-y-1 min-w-0">
+              {renderFramedPhoto(ps[idx1], idx1, 'aspect-[16/10.5]', 'clean', 0)}
+              {renderCaption(ps[idx1], dark, idx1)}
+            </div>
+          </div>
+        ) : (
+          <div className="w-[78%] ml-auto my-auto space-y-2 min-w-0">
+            {renderFramedPhoto(ps[0], 0, 'aspect-[3/4.1]', 'museum', 0)}
+            {renderCaption(ps[0], dark, 0)}
+          </div>
+        )}
+        <div className={`border-t ${b15} pt-1.5 flex justify-end text-[7px] f-mono opacity-35 shrink-0`}>
+          <span>GRID // 12</span>
+        </div>
+      </div>
+    );
+  } else if (tpl.id === 'lazy-swiss-column') {
+    const shown = ps.slice(0, 3);
+    body = (
+      <div className="w-full h-full p-5 flex flex-col justify-between gap-3 min-h-0" style={{ color: ink }}>
+        <div className={`w-full h-px ${dark ? 'bg-white/20' : 'bg-zinc-900/15'} shrink-0`} />
+        <div className={`grid ${shown.length === 2 ? 'grid-cols-2' : 'grid-cols-3'} gap-2.5 items-center my-auto min-h-0`}>
+          {shown.map((ph, i) => (
+            <div key={i} className={`space-y-1.5 min-w-0 ${i === 1 ? 'pt-5' : i === 2 ? '-mt-4' : ''}`}>
+              <div className="text-[7px] f-mono opacity-40">0{i + 1}</div>
+              {renderFramedPhoto(ph, i, shown.length === 2 ? 'aspect-[3/4.8]' : 'aspect-[3/5.4]', i === 1 ? 'double' : 'clean', 0)}
+              {renderCaption(ph, dark, i)}
+            </div>
+          ))}
+        </div>
+        <div className={`w-full h-px ${dark ? 'bg-white/20' : 'bg-zinc-900/15'} shrink-0`} />
+      </div>
+    );
+  } else if (tpl.id === 'lazy-swiss-quad') {
+    const shown = ps.slice(0, 4);
+    body = (
+      <div className="w-full h-full p-5 flex flex-col justify-center gap-2.5 min-h-0" style={{ color: ink }}>
+        <div className="grid grid-cols-12 gap-2.5 items-stretch my-auto min-h-0">
+          <div className="col-span-7 flex flex-col justify-center gap-1.5 min-w-0">
+            {renderFramedPhoto(shown[0], 0, 'aspect-[3/4.9]', 'museum', 0)}
+            {renderCaption(shown[0], dark, 0)}
+          </div>
+          <div className="col-span-5 flex flex-col justify-between gap-2 min-w-0">
+            {shown.slice(1, 4).map((ph, idx) => (
+              <div key={idx + 1} className="space-y-0.5 min-w-0">
+                {renderFramedPhoto(ph, idx + 1, 'aspect-[4/3.1]', idx === 1 ? 'double' : 'clean', 0)}
+                {renderCaption(ph, dark, idx + 1)}
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  } else if (tpl.id === 'lazy-vivid-split') {
+    const idx1 = Math.min(1, ps.length - 1);
+    const bandColors = ['#2563EB', '#E63946', '#10B981', '#F59E0B'];
+    const band = bandColors[pageNum % bandColors.length];
+    const accent = bandColors[(pageNum + 1) % bandColors.length];
+    body = (
+      <div className="relative w-full h-full p-6 flex flex-col justify-center gap-3 min-h-0" style={{ color: ink }}>
+        <div className="pointer-events-none absolute top-0 left-0 w-16 h-3" style={{ background: band }} />
+        <div className="pointer-events-none absolute bottom-0 right-0 w-20 h-3" style={{ background: accent }} />
+        {ps.length >= 2 ? (
+          <div className="relative flex flex-col gap-3 my-auto min-h-0">
+            <div className="w-[82%] ml-auto space-y-1 min-w-0">
+              {renderFramedPhoto(ps[0], 0, 'aspect-[16/10.2]', 'vivid', 1.8)}
+              {renderCaption(ps[0], dark, 0)}
+            </div>
+            <div className="w-[82%] mr-auto -mt-3 relative z-20 space-y-1 min-w-0">
+              {renderFramedPhoto(ps[idx1], idx1, 'aspect-[16/10.2]', 'vivid', -2)}
+              {renderCaption(ps[idx1], dark, idx1)}
+            </div>
+          </div>
+        ) : (
+          <div className="w-[88%] mx-auto space-y-2.5 my-auto min-w-0">
+            {renderFramedPhoto(ps[0], 0, 'aspect-[4/3.6]', 'vivid', pageNum % 2 === 0 ? 1.5 : -1.5)}
+            {renderCaption(ps[0], dark, 0)}
+          </div>
+        )}
+      </div>
+    );
+  } else if (tpl.id === 'lazy-vivid-trio-fan') {
+    const shown = ps.slice(0, 3);
+    const stripe = pageNum % 2 === 0 ? '#2563EB' : '#E63946';
+    body = (
+      <div className="relative w-full h-full p-5 flex flex-col justify-between gap-2 min-h-0" style={{ color: ink }}>
+        <div className="pointer-events-none absolute top-5 right-0 w-2.5 h-24" style={{ background: stripe }} />
+        <div className="w-[74%] mt-1 space-y-1 min-w-0">
+          {renderFramedPhoto(shown[0], 0, 'aspect-[16/9.6]', 'vivid', -2.2)}
+          {renderCaption(shown[0], dark, 0)}
+        </div>
+        {shown[1] && (
+          <div className="w-[62%] ml-auto -mt-2 relative z-20 space-y-1 min-w-0">
+            {renderFramedPhoto(shown[1], 1, 'aspect-[4/3.1]', 'vivid', 2.4)}
+            {renderCaption(shown[1], dark, 1)}
+          </div>
+        )}
+        {shown[2] && (
+          <div className="w-[78%] mx-auto -mt-1 space-y-1 min-w-0">
+            {renderFramedPhoto(shown[2], 2, 'aspect-[16/8.6]', 'vivid', -1.4)}
+            {renderCaption(shown[2], dark, 2)}
+          </div>
+        )}
+      </div>
+    );
+  } else if (tpl.id === 'lazy-vivid-checker') {
+    const shown = ps.slice(0, 4);
+    body = (
+      <div className="relative w-full h-full p-5 flex flex-col justify-center gap-2.5 min-h-0" style={{ color: ink }}>
+        <div className="pointer-events-none absolute top-0 inset-x-0 h-2 bg-[#FACC15]" />
+        <div className="space-y-3 my-auto min-h-0">
+          <div className="grid grid-cols-12 gap-2.5 items-center min-w-0">
+            <div className="col-span-7 space-y-1 min-w-0">
+              {renderFramedPhoto(shown[0], 0, 'aspect-[4/3.4]', 'vivid', -1.8)}
+              {renderCaption(shown[0], dark, 0)}
+            </div>
+            {shown[1] && (
+              <div className="col-span-5 space-y-1 min-w-0">
+                {renderFramedPhoto(shown[1], 1, 'aspect-square', 'vivid', 2.2)}
+                {renderCaption(shown[1], dark, 1)}
+              </div>
+            )}
+          </div>
+          <div className="grid grid-cols-12 gap-2.5 items-center min-w-0">
+            {shown[2] && (
+              <div className="col-span-5 space-y-1 min-w-0">
+                {renderFramedPhoto(shown[2], 2, 'aspect-square', 'vivid', -2.2)}
+                {renderCaption(shown[2], dark, 2)}
+              </div>
+            )}
+            {shown[3] && (
+              <div className="col-span-7 space-y-1 min-w-0">
+                {renderFramedPhoto(shown[3], 3, 'aspect-[4/3.4]', 'vivid', 1.8)}
+                {renderCaption(shown[3], dark, 3)}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  } else if (tpl.id === 'lazy-journal-postcard') {
+    const idx1 = Math.min(1, ps.length - 1);
+    body = (
+      <div className="relative w-full h-full p-6 flex flex-col items-center justify-center gap-4 min-h-0" style={{ color: ink }}>
+        <div className={`pointer-events-none absolute inset-4 border border-dashed ${b20} rounded-[8px]`} />
+        {ps.length >= 2 ? (
+          <div className="w-[84%] space-y-4 my-auto min-w-0">
+            <div className="space-y-1 min-w-0">
+              {renderFramedPhoto(ps[0], 0, 'aspect-[16/10.2]', 'stamp', -1.8)}
+              {renderCaption(ps[0], dark, 0)}
+            </div>
+            <div className="space-y-1 min-w-0">
+              {renderFramedPhoto(ps[idx1], idx1, 'aspect-[16/10.2]', 'washi', 1.8)}
+              {renderCaption(ps[idx1], dark, idx1)}
+            </div>
+          </div>
+        ) : (
+          <div className="w-[86%] space-y-2.5 my-auto min-w-0">
+            {renderFramedPhoto(ps[0], 0, 'aspect-[4/3.3]', 'stamp', -1.6)}
+            <div className="text-center">{renderCaption(ps[0], dark, 0)}</div>
+          </div>
+        )}
+      </div>
+    );
+  } else if (tpl.id === 'lazy-journal-cluster') {
+    const shown = ps.slice(0, 3);
+    body = (
+      <div className="relative w-full h-full p-5 flex flex-col justify-center gap-2.5 min-h-0" style={{ color: ink }}>
+        <div className="grid grid-cols-12 gap-2.5 items-center my-auto min-h-0">
+          <div className="col-span-5 flex flex-col gap-3 min-w-0">
+            <div className="space-y-1 min-w-0">
+              {renderFramedPhoto(shown[0], 0, 'aspect-[4/3.8]', 'polaroid', -3)}
+              {renderCaption(shown[0], dark, 0)}
+            </div>
+            {shown[2] && (
+              <div className="space-y-1 min-w-0">
+                {renderFramedPhoto(shown[2], 2, 'aspect-square', 'stamp', 2.5)}
+                {renderCaption(shown[2], dark, 2)}
+              </div>
+            )}
+          </div>
+          {shown[1] && (
+            <div className="col-span-7 space-y-1.5 pt-4 min-w-0">
+              {renderFramedPhoto(shown[1], 1, 'aspect-[3/4.3]', 'washi', 2)}
+              {renderCaption(shown[1], dark, 1)}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  } else if (tpl.id === 'lazy-journal-mosaic') {
+    const shown = ps.slice(0, 4);
+    body = (
+      <div className="w-full h-full p-5 flex flex-col justify-center gap-2.5 min-h-0" style={{ color: ink }}>
+        <div className="grid grid-cols-2 gap-3 items-center my-auto min-h-0">
+          <div className="space-y-3 min-w-0">
+            <div className="space-y-1 min-w-0">
+              {renderFramedPhoto(shown[0], 0, 'aspect-[3/3.6]', 'polaroid', -2.2)}
+              {renderCaption(shown[0], dark, 0)}
+            </div>
+            {shown[2] && (
+              <div className="space-y-1 min-w-0">
+                {renderFramedPhoto(shown[2], 2, 'aspect-[4/3]', 'journal', 2)}
+                {renderCaption(shown[2], dark, 2)}
+              </div>
+            )}
+          </div>
+          <div className="space-y-3 pt-4 min-w-0">
+            {shown[1] && (
+              <div className="space-y-1 min-w-0">
+                {renderFramedPhoto(shown[1], 1, 'aspect-[4/3]', 'washi', 2.2)}
+                {renderCaption(shown[1], dark, 1)}
+              </div>
+            )}
+            {shown[3] && (
+              <div className="space-y-1 min-w-0">
+                {renderFramedPhoto(shown[3], 3, 'aspect-[3/3.6]', 'stamp', -2)}
+                {renderCaption(shown[3], dark, 3)}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  } else if (tpl.id === 'lazy-y2k-bleed') {
+    body = (
+      <div className="relative w-full h-full overflow-hidden">
+        <div className="w-full h-full">{renderFramedPhoto(ps[0], 0, 'w-full h-full', 'clean', 0)}</div>
+        <div className="pointer-events-none absolute inset-3.5 border border-sky-200/45 z-20" />
+        <div className="pointer-events-none absolute top-5 left-5 z-20 px-2 py-0.5 rounded-full bg-slate-950/70 border border-sky-300/60 text-sky-200 f-mono text-[7.5px] tracking-[0.2em]">
+          ● CCD · {String(pageNum).padStart(2, '0')}
+        </div>
+        {ps[0]?.caption?.trim() && (
+          <div className="absolute bottom-5 left-5 right-5 z-40">{renderCaption(ps[0], true, 0)}</div>
+        )}
+      </div>
+    );
+  } else if (tpl.id === 'lazy-y2k-cascade') {
+    const shown = ps.slice(0, 3);
+    const chromeBorder = dark ? 'border-slate-300/60 bg-slate-900/60' : 'border-slate-700/75 bg-white/90';
+    const titleBarBg = dark
+      ? 'bg-gradient-to-r from-sky-500/80 via-indigo-500/75 to-fuchsia-500/70'
+      : 'bg-gradient-to-r from-sky-100 via-indigo-100 to-pink-100';
+    body = (
+      <div className="relative w-full h-full p-5 flex flex-col justify-center gap-2 min-h-0" style={{ color: ink }}>
+        {shown.map((ph, i) => (
+          <div
+            key={i}
+            className={`${i === 0 ? 'w-[80%] mr-auto' : i === 1 ? 'w-[80%] ml-auto -mt-5 relative z-20' : 'w-[82%] mx-auto -mt-4 relative z-30'} rounded-[4px] border ${chromeBorder} shadow-[3px_3px_0_rgba(30,41,59,0.22)] overflow-hidden`}
+          >
+            <div className={`h-4 px-2 border-b ${dark ? 'border-slate-400/40' : 'border-slate-700/60'} ${titleBarBg} flex items-center justify-between`}>
+              <span className="f-mono text-[6.5px] tracking-widest opacity-80">WIN_0{i + 1}.PNG</span>
+              <span className="f-mono text-[7px] opacity-70">▪ ×</span>
+            </div>
+            <div className="p-1.5">
+              {renderFramedPhoto(ph, i, shown.length === 2 ? 'aspect-[16/9.6]' : 'aspect-[16/7.2]', 'y2k', 0)}
+              {renderCaption(ph, dark, i)}
+            </div>
+          </div>
+        ))}
+      </div>
+    );
+  } else if (tpl.id === 'lazy-y2k-matrix') {
+    const shown = ps.slice(0, 4);
+    const chromeBorder = dark ? 'border-slate-300/60 bg-slate-900/55' : 'border-slate-700/75 bg-white/85';
+    const titleBarBg = dark
+      ? 'bg-gradient-to-r from-indigo-500/80 via-sky-500/75 to-slate-700/80'
+      : 'bg-gradient-to-r from-slate-200 via-blue-100 to-indigo-100';
+    body = (
+      <div className="relative w-full h-full p-5 flex flex-col justify-center gap-2.5 min-h-0" style={{ color: ink }}>
+        <div className={`rounded-[4px] border ${chromeBorder} shadow-[3px_3px_0_rgba(30,41,59,0.2)] overflow-hidden`}>
+          <div className={`h-4 px-2 border-b ${dark ? 'border-slate-400/40' : 'border-slate-700/60'} ${titleBarBg} flex items-center justify-between`}>
+            <span className="f-mono text-[6.5px] tracking-widest opacity-80">MAIN_CAM // 0{pageNum}</span>
+            <span className="w-1.5 h-1.5 rounded-full bg-sky-400" />
+          </div>
+          <div className="p-1.5">
+            {renderFramedPhoto(shown[0], 0, 'aspect-[16/9.8]', 'y2k', 0)}
+            {renderCaption(shown[0], dark, 0)}
+          </div>
+        </div>
+        <div className="grid grid-cols-3 gap-2 min-w-0">
+          {shown.slice(1, 4).map((ph, idx) => (
+            <div key={idx + 1} className="space-y-1 min-w-0">
+              {renderFramedPhoto(ph, idx + 1, 'aspect-[3/3.6]', 'y2k', 0)}
+              {renderCaption(ph, dark, idx + 1)}
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  } else if (tpl.id === 'lazy-couple-bleed') {
+    body = (
+      <div className="relative w-full h-full overflow-hidden">
+        <div className="w-full h-full">{renderFramedPhoto(ps[0], 0, 'w-full h-full', 'clean', 0)}</div>
+        <div className="pointer-events-none absolute inset-4 border border-[#f6efe7]/40 z-20" />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 z-[15] bg-gradient-to-t from-black/45 to-transparent" />
+        {ps[0]?.caption?.trim() && (
+          <div className="absolute bottom-6 left-6 right-6 z-40 text-center">{renderCaption(ps[0], true, 0)}</div>
+        )}
+      </div>
+    );
+  } else if (tpl.id === 'lazy-couple-triptych') {
+    const shown = ps.slice(0, 3);
+    body = (
+      <div className="relative w-full h-full p-5 flex flex-col justify-center gap-3 min-h-0" style={{ color: ink }}>
+        <div className={`pointer-events-none absolute inset-3.5 border ${b20}`} />
+        <div className="relative z-10 grid grid-cols-3 gap-2.5 items-center my-auto min-h-0">
+          {shown.map((ph, i) => (
+            <div key={i} className={`space-y-1.5 min-w-0 ${i === 1 ? '-mt-4' : 'mt-3'}`}>
+              {renderFramedPhoto(ph, i, 'aspect-[3/5.2]', 'arch', 0)}
+              {renderCaption(ph, dark, i)}
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  } else if (tpl.id === 'lazy-couple-gallery') {
+    const shown = ps.slice(0, 4);
+    body = (
+      <div className="relative w-full h-full p-5 flex flex-col justify-center gap-3 min-h-0" style={{ color: ink }}>
+        <div className={`pointer-events-none absolute inset-3.5 border ${b15}`} />
+        <div className="relative z-10 space-y-3 my-auto min-h-0">
+          <div className="space-y-1 min-w-0">
+            {renderFramedPhoto(shown[0], 0, 'aspect-[16/9.6]', 'double', 0)}
+            {renderCaption(shown[0], dark, 0)}
+          </div>
+          <div className="grid grid-cols-3 gap-2.5 min-w-0">
+            {shown.slice(1, 4).map((ph, idx) => (
+              <div key={idx + 1} className="space-y-1 min-w-0">
+                {renderFramedPhoto(ph, idx + 1, 'aspect-[3/3.8]', idx === 1 ? 'oval' : 'arch', 0)}
+                {renderCaption(ph, dark, idx + 1)}
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  } else if (tpl.id === 'lazy-film-panoramic') {
+    const idx1 = Math.min(1, ps.length - 1);
+    body = (
+      <div className="w-full h-full p-6 flex flex-col justify-center gap-4 min-h-0" style={{ color: ink }}>
+        <div className="space-y-4 my-auto min-h-0">
+          <div className="space-y-1 min-w-0">
+            <div className="flex items-center justify-between text-[7.5px] f-mono opacity-55 tracking-[0.2em]">
+              <span>▸ {String(pageNum * 2 - 1).padStart(2, '0')}A</span>
+              <span>XPAN 65MM</span>
+            </div>
+            {renderFramedPhoto(ps[0], 0, 'aspect-[21/9.6]', 'film-clean', 0)}
+            {renderCaption(ps[0], dark, 0)}
+          </div>
+          {ps.length >= 2 && (
+            <div className="space-y-1 min-w-0">
+              <div className="flex items-center justify-between text-[7.5px] f-mono opacity-55 tracking-[0.2em]">
+                <span>▸ {String(pageNum * 2).padStart(2, '0')}A</span>
+                <span>PANORAMA</span>
+              </div>
+              {renderFramedPhoto(ps[idx1], idx1, 'aspect-[21/9.6]', 'film-clean', 0)}
+              {renderCaption(ps[idx1], dark, idx1)}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  } else if (tpl.id === 'lazy-film-trio-stack') {
+    const shown = ps.slice(0, 3);
+    const baseNum = (pageNum - 1) * 3;
+    body = (
+      <div className="w-full h-full p-5 flex flex-col justify-center gap-2.5 min-h-0" style={{ color: ink }}>
+        <div className="grid grid-cols-12 gap-2.5 items-center my-auto min-h-0">
+          <div className="col-span-6 space-y-1 min-w-0">
+            <div className="text-[7px] f-mono opacity-55 tracking-[0.18em]">▸ {String(baseNum + 1).padStart(2, '0')}A</div>
+            {renderFramedPhoto(shown[0], 0, 'aspect-[3/5.1]', 'film-clean', 0)}
+            {renderCaption(shown[0], dark, 0)}
+          </div>
+          <div className="col-span-6 flex flex-col gap-2.5 min-w-0">
+            {shown.slice(1, 3).map((ph, idx) => (
+              <div key={idx + 1} className="space-y-1 min-w-0">
+                <div className="text-[7px] f-mono opacity-55 tracking-[0.18em]">▸ {String(baseNum + idx + 2).padStart(2, '0')}A</div>
+                {renderFramedPhoto(ph, idx + 1, 'aspect-[4/3.3]', 'film-clean', 0)}
+                {renderCaption(ph, dark, idx + 1)}
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  } else if (tpl.id === 'lazy-film-sheet') {
+    const shown = ps.slice(0, 4);
+    const baseNum = (pageNum - 1) * 4;
+    body = (
+      <div className="w-full h-full p-5 flex flex-col justify-center gap-2.5 min-h-0" style={{ color: ink }}>
+        <div className="space-y-2.5 my-auto min-h-0">
+          <div className="space-y-1 min-w-0">
+            <div className="flex items-center justify-between text-[7.5px] f-mono opacity-55 tracking-[0.18em]">
+              <span>▸ {String(baseNum + 1).padStart(2, '0')}A · MASTER</span>
+              <span>35MM PROOF</span>
+            </div>
+            {renderFramedPhoto(shown[0], 0, 'aspect-[16/9.6]', 'film-clean', 0)}
+            {renderCaption(shown[0], dark, 0)}
+          </div>
+          <div className="grid grid-cols-3 gap-2 min-w-0">
+            {shown.slice(1, 4).map((ph, idx) => (
+              <div key={idx + 1} className="space-y-1 min-w-0">
+                <div className="text-[6.5px] f-mono opacity-50 tracking-[0.16em]">▸ {String(baseNum + idx + 2).padStart(2, '0')}A</div>
+                {renderFramedPhoto(ph, idx + 1, 'aspect-[3/3.6]', 'film-clean', 0)}
+                {renderCaption(ph, dark, idx + 1)}
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
+  // ================= 6 PRESERVED HIGH-END EDITORIAL & TRENDY TEMPLATES =================
+  else if (tpl.id === 'tokyo-issue') {
     body = (
       <div className="w-full h-full p-5 flex flex-col justify-between gap-2.5 min-h-0" style={{ color: ink }}>
         <div className={`border-b ${b20} pb-2 shrink-0 flex items-end justify-between gap-2`}>
           <div className="f-serif text-xl sm:text-2xl font-bold tracking-[0.06em] leading-none">
             ISSUE 04 / ARCHIVE
           </div>
-          <span className="f-mono text-[7.5px] tracking-[0.2em] opacity-55 shrink-0">FOLIO ED.</span>
+          <span className="f-mono text-[7.5px] tracking-[0.2em] opacity-55 shrink-0">EDITION</span>
         </div>
 
         <div className={`grid ${ps.length >= 2 ? 'grid-cols-12 gap-2.5' : 'grid-cols-1'} items-center my-auto min-h-0`}>
@@ -594,7 +1898,7 @@ export default function PageRenderer({
         <div className={`grid grid-cols-4 border-t ${b15} pt-1.5 text-[7px] f-mono opacity-45 text-center shrink-0`}>
           <span>ARCHIVE</span>
           <span className={`border-l ${b20}`}>MEMORIES</span>
-          <span className={`border-l ${b20}`}>ZINE</span>
+          <span className={`border-l ${b20}`}>EDITION</span>
           <span className={`border-l ${b20}`}>VOL.01</span>
         </div>
       </div>
@@ -1004,7 +2308,7 @@ export default function PageRenderer({
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
       onClick={() => showInteractive && onPageClick?.(side)}
-      className={`relative aspect-[3/4.1] overflow-hidden ${side === 'left' ? 'border-b md:border-b-0 border-zinc-200/70' : ''} ${
+      className={`relative aspect-[3/4.1] overflow-hidden ${!exportMode && side === 'left' ? 'border-b md:border-b-0 border-zinc-200/70' : ''} ${
         stickerDragOver ? 'ring-2 ring-inset ring-zinc-900' : ''
       }`}
     >

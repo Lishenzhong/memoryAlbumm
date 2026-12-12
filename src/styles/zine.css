@@ -539,6 +539,46 @@ body {
   box-shadow: 0 8px 20px -8px rgba(15, 18, 24, 0.2);
 }
 
+/* Clean 35mm Film Frame (ZERO hardcoded brand copy — uses authentic sprocket border only) */
+.frame-film-clean {
+  background: #141518;
+  padding: 7px 5px;
+  box-shadow: 0 12px 24px -8px rgba(0, 0, 0, 0.36);
+  position: relative;
+  border-top: 3px dashed rgba(255, 255, 255, 0.32);
+  border-bottom: 3px dashed rgba(255, 255, 255, 0.32);
+}
+
+/* Vivid Pop Offset Shadow Mat Frame */
+.frame-vivid {
+  background: #ffffff;
+  padding: 5px;
+  border: 2px solid #18181b;
+  box-shadow: 5px 5px 0px #18181b;
+}
+
+/* Y2K Liquid Chrome Metallic Frame */
+.frame-y2k {
+  padding: 4px;
+  background: linear-gradient(135deg, #ffffff 0%, #cbd5e1 35%, #f8fafc 55%, #94a3b8 85%, #e2e8f0 100%);
+  border: 1px solid #475569;
+  box-shadow: 0 10px 22px -10px rgba(30, 41, 59, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  border-radius: 3px;
+}
+
+/* Hand-Drawn Daily Journal Organic Border Frame */
+.frame-journal {
+  background: #fffdf8;
+  padding: 6px;
+  border: 1.5px solid #4a3f35;
+  border-radius: 10px 4px 12px 6px / 6px 12px 4px 10px;
+  box-shadow: 3px 4px 0 rgba(74, 63, 53, 0.14);
+}
+.frame-journal > div {
+  border-radius: 6px 2px 8px 3px / 3px 8px 2px 6px;
+  overflow: hidden;
+}
+
 /* =================================================================== */
 /* 13 HIGH-CRAFT CREATIVE CAPTION CARDS (z-40 ABOVE photos!)           */
 /* Patterned memos, shaped cutouts, 4 distinct bubbles, tickets, etc.  */
@@ -749,71 +789,72 @@ body {
 }
 
 .studio-panel-surface {
-  background: rgba(250, 248, 244, 0.96);
-  border: 1px solid #e3dcd0;
-  box-shadow: 0 14px 34px -14px rgba(58, 49, 36, 0.14);
+  background: rgba(251, 250, 247, 0.96);
+  border: 1px solid rgba(24, 23, 21, 0.14);
+  box-shadow: 0 18px 44px -22px rgba(15, 14, 12, 0.18);
 }
 
 .pill-glass {
-  background: rgba(255, 253, 249, 0.92);
+  background: rgba(251, 250, 247, 0.94);
   backdrop-filter: blur(14px);
-  border: 1px solid #dfd8cb;
-  box-shadow: 0 8px 22px -10px rgba(58, 49, 36, 0.14);
+  border: 1px solid rgba(24, 23, 21, 0.14);
+  box-shadow: 0 10px 26px -14px rgba(15, 14, 12, 0.16);
 }
 
-/* Unified Harmonious Tactile UI States (Warm Ivory Elevated Selection & Soft Linen CTA) */
+/* MACK Books × Readymag Editorial UI States: Crisp Architectural Hairlines & High-Contrast Gallery Ink */
 .ui-sel-light {
-  background: #fffdf8;
-  border-color: #cbc1b0;
-  color: #2a241e;
+  background: #ffffff;
+  border-color: #181715;
+  color: #181715;
   font-weight: 600;
-  box-shadow:
-    0 5px 14px -4px rgba(62, 52, 38, 0.18),
-    0 1px 3px rgba(62, 52, 38, 0.08),
-    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  box-shadow: 0 1px 0 rgba(24, 23, 21, 0.08);
 }
 
 .ui-sel-dark {
-  background: #38332d;
-  border-color: #7c7060;
-  color: #fbf7f0;
+  background: #222226;
+  border-color: #f3efe6;
+  color: #f7f4ed;
   font-weight: 600;
-  box-shadow:
-    0 6px 16px -4px rgba(0, 0, 0, 0.45),
-    inset 0 1px 0 rgba(255, 250, 240, 0.1);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 .ui-cta-light {
-  background: linear-gradient(180deg, #efe9dd 0%, #e5ddce 100%);
-  border: 1px solid #cbbda7;
-  color: #2c261f;
-  font-weight: 600;
-  box-shadow:
-    0 5px 14px -4px rgba(62, 52, 38, 0.2),
-    inset 0 1px 0 rgba(255, 253, 248, 0.85);
+  background: #181715;
+  border: 1px solid #181715;
+  color: #faf8f4;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  box-shadow: 0 2px 10px -4px rgba(18, 17, 15, 0.35);
 }
 .ui-cta-light:hover {
-  background: linear-gradient(180deg, #f4efe4 0%, #eae2d4 100%);
-  border-color: #baa990;
+  background: #2e2c28;
+  border-color: #2e2c28;
 }
 
 .ui-cta-dark {
-  background: linear-gradient(180deg, #433d36 0%, #36302a 100%);
-  border: 1px solid #6b6052;
-  color: #faf6ef;
+  background: #f3efe6;
+  border: 1px solid #f3efe6;
+  color: #141416;
   font-weight: 600;
-  box-shadow:
-    0 6px 16px -4px rgba(0, 0, 0, 0.48),
-    inset 0 1px 0 rgba(255, 248, 236, 0.12);
+  letter-spacing: 0.06em;
+  box-shadow: 0 4px 16px -6px rgba(0, 0, 0, 0.5);
 }
 .ui-cta-dark:hover {
-  background: linear-gradient(180deg, #4e473f 0%, #3f3831 100%);
-  border-color: #827565;
+  background: #ffffff;
+  border-color: #ffffff;
 }
 
-input[type="range"] { accent-color: #8b7e6d; }
+/* Museum-bookstore editorial plinth rule under displayed books */
+.shelf-plinth-light {
+  background: linear-gradient(90deg, transparent 0%, rgba(24, 23, 21, 0.18) 18%, rgba(24, 23, 21, 0.18) 82%, transparent 100%);
+}
+.shelf-plinth-dark {
+  background: linear-gradient(90deg, transparent 0%, rgba(245, 240, 230, 0.22) 18%, rgba(245, 240, 230, 0.22) 82%, transparent 100%);
+}
+
+input[type="range"] { accent-color: #181715; }
 ::-webkit-scrollbar { width: 5px; height: 5px; }
-::-webkit-scrollbar-thumb { background: rgba(134, 122, 106, 0.32); border-radius: 999px; }
+::-webkit-scrollbar-thumb { background: rgba(24, 23, 21, 0.22); border-radius: 2px; }
 
 /* Print / PDF Export Mode */
 .print-book-root { display: none; }

@@ -13,6 +13,7 @@ async function request(path, options = {}) {
   if (!res.ok) {
     const err = new Error(data.error || `请求失败 (${res.status})`);
     err.status = res.status;
+    err.code = data.code || '';
     throw err;
   }
   return data;
@@ -40,6 +41,11 @@ export const api = {
   respondFriendRequest: (reqId, action) =>
     request(`/api/friends/requests/${reqId}/respond`, { method: 'POST', body: JSON.stringify({ action }) }),
   getFriendBooks: (shortId) => request(`/api/friends/${encodeURIComponent(shortId)}/books`),
+  updateFriendPermission: (shortId, permission) =>
+    request(`/api/friends/${encodeURIComponent(shortId)}/permission`, {
+      method: 'PATCH',
+      body: JSON.stringify({ permission })
+    }),
   removeFriend: (shortId) => request(`/api/friends/${encodeURIComponent(shortId)}`, { method: 'DELETE' }),
 
   // Upload DataURL (used by cropper) -> auto WebP compressed binary upload
@@ -59,6 +65,16 @@ export const api = {
       method: 'POST',
       headers: { 'Content-Type': mime },
       body: blob
+    });
+  },
+
+  // Clean up abandoned/removed draft upload files immediately on server / R2
+  cleanupUploads: (urls) => {
+    const clean = (urls || []).filter((u) => typeof u === 'string' && u.startsWith('/uploads/'));
+    if (!clean.length) return Promise.resolve({ ok: true, deleted: [] });
+    return request('/api/uploads/cleanup', {
+      method: 'POST',
+      body: JSON.stringify({ urls: clean })
     });
   }
 };

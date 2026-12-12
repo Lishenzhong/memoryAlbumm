@@ -1,13 +1,13 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   Scissors,
   Upload,
   Trash2,
   RotateCcw,
-  ChevronDown,
-  ChevronUp,
   X,
-  Layers
+  Layers,
+  Type,
+  Sparkles
 } from 'lucide-react';
 import {
   EDITORIAL_PAPER_SWATCHES,
@@ -26,37 +26,53 @@ import {
 import {
   STICKER_CATEGORIES,
   STICKER_CATALOG,
-  renderStickerGraphic
+  StickerGraphic
 } from '../data/stickers';
 import { api } from '../utils/api';
 
 export default function StudioDrawer({
   mobileSheet = false,
   activeTool,
+  captionFocusTick = 0,
   darkStudio,
   editingSide,
   page,
+  bookStyle = null,
   selectedPhotoIdx,
   selectedStickerId,
   onChangeSide,
   onCloseDrawer,
+  onJumpToCaption,
   onSelectPhotoIdx,
   onOpenUploadModal,
   onOpenCropModal,
   onApplyTemplate,
+  onRestylePage,
   onSetPageBg,
   onSetPageDepth,
   onSetPageAccent,
   onUpdatePhoto,
+  onDeletePhoto,
   onResetCaptionPos,
+  onSelectSticker,
   onAddSticker,
   onUpdateSticker,
   onDeleteSticker,
+  onClearStickers,
   onToast
 }) {
   const [bgSubTab, setBgSubTab] = useState('editorial'); // 'editorial' | 'dopamine' | 'gradient' | 'texture'
   const [stickerCat, setStickerCat] = useState('all');
   const [replacing, setReplacing] = useState(false);
+  const captionTextareaRef = useRef(null);
+
+  useEffect(() => {
+    if (activeTool === 'type' && captionFocusTick > 0) {
+      requestAnimationFrame(() => {
+        captionTextareaRef.current?.focus();
+      });
+    }
+  }, [activeTool, captionFocusTick]);
 
   if (!activeTool) return null;
 
@@ -73,24 +89,29 @@ export default function StudioDrawer({
   const stickers = page?.stickers || [];
   const selectedSticker = stickers.find((s) => s.uid === selectedStickerId) || null;
   const filteredStickers =
-    stickerCat === 'all' ? STICKER_CATALOG : STICKER_CATALOG.filter((s) => s.cat === stickerCat);
+    stickerCat === 'all'
+      ? STICKER_CATALOG
+      : STICKER_CATALOG.filter((s) => s.cat === stickerCat || s.altCats?.includes(stickerCat));
 
   const panelCls = darkStudio
-    ? `bg-[#24211d] ${mobileSheet ? '' : 'border-l'} border-[#36312b] text-[#ede7dc]`
-    : `bg-[#f5f2eb] ${mobileSheet ? '' : 'border-l'} border-[#e4ddd1] text-[#352f28]`;
-  const mutedCls = darkStudio ? 'text-[#a3998c]' : 'text-[#7c7367]';
-  const dividerCls = darkStudio ? 'border-[#36312b]' : 'border-[#e4ddd1]';
+    ? `bg-[#17171a] ${mobileSheet ? '' : 'border-l'} border-white/12 text-[#f2eee7]`
+    : `bg-[#fbfaf7] ${mobileSheet ? '' : 'border-l'} border-[#181715]/12 text-[#181715]`;
+  const mutedCls = darkStudio ? 'text-[#a39d93]' : 'text-[#6e6a63]';
+  const dividerCls = darkStudio ? 'border-white/12' : 'border-[#181715]/10';
   const btnIdleCls = darkStudio
-    ? 'border-[#38332c] bg-[#2a2621]/70 text-[#b4aa9c] hover:border-[#554c42] hover:text-[#f0eae0]'
-    : 'border-[#e6dfd3] bg-[#faf8f4]/60 text-[#6e665a] hover:bg-[#fffdf9] hover:border-[#d3c9b8] hover:text-[#2e2822]';
+    ? 'border-white/12 bg-white/[0.03] text-[#b4aea4] hover:border-white/35 hover:text-white'
+    : 'border-[#181715]/12 bg-white/80 text-[#524e47] hover:bg-white hover:border-[#181715]/45 hover:text-[#181715]';
   const btnActiveCls = darkStudio ? 'ui-sel-dark' : 'ui-sel-light';
   const btnCtaCls = darkStudio ? 'ui-cta-dark' : 'ui-cta-light';
+  const btnDangerCls = darkStudio
+    ? 'border-red-400/40 bg-red-500/15 text-red-200 hover:bg-red-500/25 hover:border-red-400/70'
+    : 'border-red-300 bg-red-50 text-red-600 hover:bg-red-100 hover:border-red-400';
 
   const toolTitleMap = {
     layout: '排版模板 · LAYOUTS',
     photo: '照片与裁剪 · PHOTO',
     type: '刊物文字 · TYPE',
-    sticker: '潮流贴纸 · STICKERS',
+    sticker: '分类贴纸 · STICKERS',
     paper: '纸张与底色 · PAPER'
   };
 
@@ -124,8 +145,8 @@ export default function StudioDrawer({
         <button
           type="button"
           onClick={onCloseDrawer}
-          className={`w-6 h-6 rounded flex items-center justify-center transition ${
-            darkStudio ? 'hover:bg-[#342f29] text-[#a3998c]' : 'hover:bg-[#ebe5da] text-[#7c7367]'
+          className={`w-6 h-6 rounded-[2px] flex items-center justify-center transition ${
+            darkStudio ? 'hover:bg-white/10 text-[#a39d93]' : 'hover:bg-[#181715]/8 text-[#6e6a63]'
           }`}
           title="收起工具抽屉"
         >
@@ -133,33 +154,37 @@ export default function StudioDrawer({
         </button>
       </div>
 
-      {/* Active Side Selector (Left / Right) */}
-      <div className={`px-4 py-2.5 border-b ${dividerCls} shrink-0`}>
-        <div
-          className={`grid grid-cols-2 gap-1 p-0.5 rounded-lg text-[11px] border ${
-            darkStudio ? 'bg-[#1d1a17] border-[#332e28]' : 'bg-[#ece7dd] border-[#e2dacd]'
-          }`}
-        >
-          {[
-            ['left', '正在编辑：左页'],
-            ['right', '正在编辑：右页']
-          ].map(([s, lbl]) => (
+      {/* Active Side Selector (Left / Right) — Bare Architectural Underline Tabs */}
+      <div className={`px-4 border-b ${dividerCls} shrink-0 grid grid-cols-2`}>
+        {[
+          ['left', '左页 · LEFT'],
+          ['right', '右页 · RIGHT']
+        ].map(([s, lbl]) => {
+          const act = editingSide === s;
+          return (
             <button
               key={s}
               type="button"
               onClick={() => onChangeSide(s)}
-              className={`py-1.5 rounded-md border transition ${
-                editingSide === s
+              className={`relative py-2.5 text-[10.5px] f-mono tracking-[0.12em] transition ${
+                act
                   ? darkStudio
-                    ? 'ui-sel-dark'
-                    : 'ui-sel-light'
-                  : `border-transparent ${mutedCls}`
+                    ? 'text-white font-semibold'
+                    : 'text-[#181715] font-semibold'
+                  : mutedCls
               }`}
             >
               {lbl}
+              {act && (
+                <span
+                  className={`absolute bottom-0 inset-x-2 h-[2px] ${
+                    darkStudio ? 'bg-[#f3efe6]' : 'bg-[#181715]'
+                  }`}
+                />
+              )}
             </button>
-          ))}
-        </div>
+          );
+        })}
       </div>
 
       {/* Scrollable Drawer Content */}
@@ -168,20 +193,35 @@ export default function StudioDrawer({
         {activeTool === 'layout' && (
           <>
             {isEmptyPage ? (
-              <div className={`p-5 rounded-xl border border-dashed ${dividerCls} text-center space-y-3`}>
+              <div className={`p-5 rounded-[3px] border border-dashed ${dividerCls} text-center space-y-3`}>
                 <div className={`text-xs ${mutedCls}`}>
                   当前{editingSide === 'left' ? '左页' : '右页'}为空白页，请先上传 1～7 张照片。
                 </div>
+                {bookStyle && (
+                  <div className={`text-[11px] leading-relaxed ${mutedCls}`}>
+                    上传后将自动延续《{bookStyle.theme.name}》风格，按张数智能排版并搭配不重复点缀。
+                  </div>
+                )}
                 <button
                   type="button"
                   onClick={() => onOpenUploadModal(editingSide)}
-                  className={`px-4 py-2 rounded-lg text-xs transition ${btnCtaCls}`}
+                  className={`px-4 py-2 rounded-[3px] text-xs transition ${btnCtaCls}`}
                 >
-                  + 上传照片并推荐模板
+                  + 上传照片并{bookStyle ? '延续整本风格' : '推荐模板'}
                 </button>
               </div>
             ) : (
               <>
+                {bookStyle && onRestylePage && (
+                  <button
+                    type="button"
+                    onClick={onRestylePage}
+                    className={`w-full py-2 px-3 rounded-[3px] text-xs inline-flex items-center justify-center gap-1.5 transition ${btnCtaCls}`}
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>同风格智能换版 · {bookStyle.theme.name}</span>
+                  </button>
+                )}
                 <div className="flex items-center justify-between text-[11px]">
                   <span className={mutedCls}>适配 {photos.length} 张图的刊物版式（{avail.length} 款）</span>
                   <button
@@ -198,7 +238,7 @@ export default function StudioDrawer({
                       key={t.id}
                       type="button"
                       onClick={() => onApplyTemplate(t.id)}
-                      className={`px-3 py-2 rounded-lg border text-left flex items-center justify-between transition ${
+                      className={`px-3 py-2 rounded-[3px] border text-left flex items-center justify-between transition ${
                         page.templateId === t.id ? btnActiveCls : btnIdleCls
                       }`}
                     >
@@ -216,12 +256,12 @@ export default function StudioDrawer({
         {activeTool === 'photo' && (
           <>
             {isEmptyPage ? (
-              <div className={`p-5 rounded-xl border border-dashed ${dividerCls} text-center space-y-3`}>
+              <div className={`p-5 rounded-[3px] border border-dashed ${dividerCls} text-center space-y-3`}>
                 <div className={`text-xs ${mutedCls}`}>本页尚未插入照片</div>
                 <button
                   type="button"
                   onClick={() => onOpenUploadModal(editingSide)}
-                  className={`px-4 py-2 rounded-lg text-xs transition ${btnCtaCls}`}
+                  className={`px-4 py-2 rounded-[3px] text-xs transition ${btnCtaCls}`}
                 >
                   + 上传 1～7 张照片
                 </button>
@@ -237,7 +277,7 @@ export default function StudioDrawer({
                         key={idx}
                         type="button"
                         onClick={() => onSelectPhotoIdx(idx)}
-                        className={`w-6 h-6 rounded text-[10px] f-mono border transition ${
+                        className={`w-6 h-6 rounded-[2px] text-[10px] f-mono border transition ${
                           safeIdx === idx ? btnActiveCls : btnIdleCls
                         }`}
                       >
@@ -252,13 +292,13 @@ export default function StudioDrawer({
                   <button
                     type="button"
                     onClick={onOpenCropModal}
-                    className={`py-2 px-3 rounded-lg text-xs inline-flex items-center justify-center gap-1.5 transition ${btnCtaCls}`}
+                    className={`py-2 px-3 rounded-[3px] text-xs inline-flex items-center justify-center gap-1.5 transition ${btnCtaCls}`}
                   >
                     <Scissors className="w-3.5 h-3.5" />
                     <span>精修裁剪</span>
                   </button>
                   <label
-                    className={`cursor-pointer py-2 px-3 rounded-lg text-xs inline-flex items-center justify-center gap-1.5 border transition ${btnIdleCls}`}
+                    className={`cursor-pointer py-2 px-3 rounded-[3px] text-xs inline-flex items-center justify-center gap-1.5 border transition ${btnIdleCls}`}
                   >
                     <Upload className="w-3.5 h-3.5" />
                     <span>{replacing ? '上传中...' : '替换此图'}</span>
@@ -272,10 +312,29 @@ export default function StudioDrawer({
                   </label>
                 </div>
 
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => onJumpToCaption?.()}
+                    className={`py-2 px-3 rounded-[3px] border text-xs inline-flex items-center justify-center gap-1.5 transition ${btnIdleCls}`}
+                  >
+                    <Type className="w-3.5 h-3.5" />
+                    <span>{ph?.caption?.trim() ? '编辑配文' : '添加配文'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onDeletePhoto?.(editingSide, safeIdx)}
+                    className={`py-2 px-3 rounded-[3px] border text-xs font-medium inline-flex items-center justify-center gap-1.5 transition ${btnDangerCls}`}
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>删除此图</span>
+                  </button>
+                </div>
+
                 <button
                   type="button"
                   onClick={() => onOpenUploadModal(editingSide)}
-                  className={`w-full py-1.5 rounded-lg border text-[11px] transition ${btnIdleCls}`}
+                  className={`w-full py-1.5 rounded-[3px] border text-[11px] transition ${btnIdleCls}`}
                 >
                   管理本页全部照片（增删 / 调序）
                 </button>
@@ -289,7 +348,7 @@ export default function StudioDrawer({
                         key={f.id}
                         type="button"
                         onClick={() => onUpdatePhoto({ border: f.id }, true)}
-                        className={`py-1.5 rounded-md border transition ${
+                        className={`py-1.5 rounded-[2px] border transition ${
                           (ph.border || 'default') === f.id ? btnActiveCls : btnIdleCls
                         }`}
                       >
@@ -386,26 +445,35 @@ export default function StudioDrawer({
         {activeTool === 'type' && (
           <>
             {isEmptyPage ? (
-              <div className={`p-5 rounded-xl border border-dashed ${dividerCls} text-center text-xs ${mutedCls}`}>
+              <div className={`p-5 rounded-[3px] border border-dashed ${dividerCls} text-center text-xs ${mutedCls}`}>
                 先为本页添加照片，即可为每张照片撰写高级刊物配文。
               </div>
             ) : (
               <>
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-medium">图注归属</span>
-                  <div className="flex items-center gap-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-medium shrink-0">图注归属</span>
+                  <div className="flex items-center gap-1 flex-wrap justify-end">
                     {photos.map((_, idx) => (
                       <button
                         key={idx}
                         type="button"
                         onClick={() => onSelectPhotoIdx(idx)}
-                        className={`w-6 h-6 rounded text-[10px] f-mono border ${
+                        className={`w-6 h-6 rounded-[2px] text-[10px] f-mono border ${
                           safeIdx === idx ? btnActiveCls : btnIdleCls
                         }`}
                       >
                         0{idx + 1}
                       </button>
                     ))}
+                    <button
+                      type="button"
+                      onClick={() => onDeletePhoto?.(editingSide, safeIdx)}
+                      title={`删除第 ${safeIdx + 1} 张照片`}
+                      className={`px-2 h-6 rounded-[2px] text-[10.5px] border inline-flex items-center gap-1 transition ${btnDangerCls}`}
+                    >
+                      <Trash2 className="w-3 h-3" />
+                      <span>删除此图</span>
+                    </button>
                   </div>
                 </div>
 
@@ -422,14 +490,15 @@ export default function StudioDrawer({
                     </button>
                   </div>
                   <textarea
+                    ref={captionTextareaRef}
                     rows={3}
                     value={ph.caption || ''}
                     onChange={(e) => onUpdatePhoto({ caption: e.target.value }, false)}
                     placeholder="输入配文（自动换行 · 永不遮挡照片点击）..."
-                    className={`w-full px-3 py-2 rounded-lg border text-xs leading-relaxed resize-none focus:outline-none ${
+                    className={`w-full px-3 py-2 rounded-[3px] border text-xs leading-relaxed resize-none focus:outline-none ${
                       darkStudio
-                        ? 'bg-[#1d1a17] border-[#3d3730] text-[#f0eae0] focus:border-[#786c5c]'
-                        : 'bg-[#fffdf9] border-[#dfd8cb] text-[#2e2822] focus:border-[#b9ad9a]'
+                        ? 'bg-[#111114] border-white/15 text-[#f2eee7] focus:border-white/45'
+                        : 'bg-white border-[#181715]/16 text-[#181715] focus:border-[#181715]'
                     }`}
                   />
                 </div>
@@ -446,7 +515,7 @@ export default function StudioDrawer({
                             key={ct.id}
                             type="button"
                             onClick={() => onUpdatePhoto({ ctheme: ct.id }, true)}
-                            className={`py-1.5 px-2 rounded-md border truncate transition ${
+                            className={`py-1.5 px-2 rounded-[2px] border truncate transition ${
                               normalizeCaptionTheme(ph.ctheme) === ct.id ? btnActiveCls : btnIdleCls
                             }`}
                           >
@@ -467,7 +536,7 @@ export default function StudioDrawer({
                         key={ft.id}
                         type="button"
                         onClick={() => onUpdatePhoto({ cfont: ft.id }, true)}
-                        className={`py-1.5 px-2 rounded-md border f-${ft.id} transition ${
+                        className={`py-1.5 px-2 rounded-[2px] border f-${ft.id} transition ${
                           (ph.cfont || 'serif') === ft.id ? btnActiveCls : btnIdleCls
                         }`}
                       >
@@ -536,19 +605,19 @@ export default function StudioDrawer({
             {/* Selected Sticker Inspector */}
             {selectedSticker && (
               <div
-                className={`p-3 rounded-xl border space-y-2.5 ${
-                  darkStudio ? 'bg-[#2a2621] border-[#423c34]' : 'bg-[#fffdf9] border-[#ded7ca] shadow-sm'
+                className={`p-3 rounded-[3px] border space-y-2.5 ${
+                  darkStudio ? 'bg-white/[0.04] border-white/14' : 'bg-white border-[#181715]/14 shadow-sm'
                 }`}
               >
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <span className="text-[11px] font-semibold">已选贴纸精调</span>
                   <button
                     type="button"
                     onClick={() => onDeleteSticker(editingSide, selectedSticker.uid)}
-                    className="text-[11px] text-red-500 hover:underline inline-flex items-center gap-1"
+                    className={`px-2 py-1 rounded-[3px] border text-[11px] font-medium inline-flex items-center gap-1 transition ${btnDangerCls}`}
                   >
                     <Trash2 className="w-3 h-3" />
-                    <span>删除</span>
+                    <span>删除此贴纸</span>
                   </button>
                 </div>
 
@@ -637,6 +706,75 @@ export default function StudioDrawer({
               </div>
             )}
 
+            {/* Current Page Stickers Management List (One-click select & delete any placed sticker!) */}
+            {stickers.length > 0 && (
+              <div
+                className={`p-2.5 rounded-[3px] border space-y-2 ${
+                  darkStudio ? 'bg-white/[0.03] border-white/15' : 'bg-white border-[#181715]/15'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-semibold">
+                    本页贴纸列表（共 {stickers.length} 个）
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => onClearStickers?.(editingSide)}
+                    className={`px-2 py-0.5 rounded-[3px] border text-[10px] inline-flex items-center gap-1 transition ${btnDangerCls}`}
+                  >
+                    <Trash2 className="w-3 h-3" />
+                    <span>清空本页贴纸</span>
+                  </button>
+                </div>
+
+                <div className="space-y-1 max-h-40 overflow-y-auto pr-0.5">
+                  {stickers.map((st, idx) => {
+                    const meta = STICKER_CATALOG.find((c) => c.id === st.stickerId);
+                    const isCurrent = selectedStickerId === st.uid;
+                    return (
+                      <div
+                        key={st.uid}
+                        onClick={() => onSelectSticker?.(editingSide, st.uid)}
+                        className={`flex items-center justify-between gap-2 px-2 py-1 rounded-[3px] border cursor-pointer transition ${
+                          isCurrent
+                            ? btnActiveCls
+                            : darkStudio
+                            ? 'border-white/10 bg-white/[0.02] hover:border-white/30'
+                            : 'border-[#181715]/10 bg-[#fbfaf7] hover:border-[#181715]/35'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <div className="w-7 h-6 flex items-center justify-center overflow-hidden shrink-0">
+                            <div className="scale-[0.38] origin-center pointer-events-none">
+                              <StickerGraphic stickerId={st.stickerId} />
+                            </div>
+                          </div>
+                          <span className="text-[11px] truncate">
+                            {meta?.label || st.stickerId}
+                          </span>
+                          <span className="text-[9.5px] f-mono opacity-50 shrink-0">
+                            #{idx + 1}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          title="删除此贴纸"
+                          aria-label="删除此贴纸"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onDeleteSticker(editingSide, st.uid);
+                          }}
+                          className={`w-6 h-6 rounded-[2px] border flex items-center justify-center shrink-0 transition ${btnDangerCls}`}
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             <div className={`text-[11px] leading-relaxed ${mutedCls}`}>
               按住任意贴纸<b>直接拖拽到左页/右页任意位置</b>粘贴，或单击直接贴入当前页。
             </div>
@@ -664,18 +802,18 @@ export default function StudioDrawer({
                   key={st.id}
                   draggable
                   onDragStart={(e) => {
-                    e.dataTransfer.setData('application/x-flipzine-sticker', st.id);
+                    e.dataTransfer.setData('application/x-memoryalbumm-sticker', st.id);
                     e.dataTransfer.effectAllowed = 'copy';
                   }}
                   onClick={() => onAddSticker(editingSide, st.id)}
-                  className={`group cursor-grab active:cursor-grabbing p-2.5 rounded-xl border flex flex-col items-center justify-between gap-2 min-h-[82px] transition ${
+                  className={`group cursor-grab active:cursor-grabbing p-2.5 rounded-[3px] border flex flex-col items-center justify-between gap-2 min-h-[82px] transition ${
                     darkStudio
-                      ? 'bg-[#2a2621]/80 border-[#38322b] hover:border-[#63594c]'
-                      : 'bg-[#faf8f4] border-[#e4ddd1] hover:bg-[#fffdf9] hover:border-[#c8beae] hover:shadow-sm'
+                      ? 'bg-white/[0.03] border-white/12 hover:border-white/35'
+                      : 'bg-white border-[#181715]/12 hover:border-[#181715]/45'
                   }`}
                 >
                   <div className="flex-1 flex items-center justify-center scale-[0.82] pointer-events-none">
-                    {renderStickerGraphic(st.id)}
+                    <StickerGraphic stickerId={st.id} />
                   </div>
                   <span className={`text-[10px] truncate w-full text-center ${mutedCls}`}>
                     {st.label}
@@ -690,7 +828,7 @@ export default function StudioDrawer({
         {activeTool === 'paper' && (
           <>
             {isEmptyPage ? (
-              <div className={`p-5 rounded-xl border border-dashed ${dividerCls} text-center text-xs ${mutedCls}`}>
+              <div className={`p-5 rounded-[3px] border border-dashed ${dividerCls} text-center text-xs ${mutedCls}`}>
                 先添加照片后即可自由更换本页实体纸色、纹理与底纹。
               </div>
             ) : (
@@ -720,11 +858,7 @@ export default function StudioDrawer({
                 </div>
 
                 {/* Sub-tabs: 出版纸色 | 多巴胺配色 | 质感渐变 | 实体纸纹 */}
-                <div
-                  className={`grid grid-cols-4 gap-1 p-0.5 rounded-lg text-[10.5px] border ${
-                    darkStudio ? 'bg-[#1d1a17] border-[#332e28]' : 'bg-[#ece7dd] border-[#e2dacd]'
-                  }`}
-                >
+                <div className={`grid grid-cols-4 border-b ${dividerCls} text-[10.5px]`}>
                   {[
                     ['editorial', '出版纸色'],
                     ['dopamine', '多巴胺'],
@@ -735,11 +869,11 @@ export default function StudioDrawer({
                       key={k}
                       type="button"
                       onClick={() => setBgSubTab(k)}
-                      className={`py-1 rounded-md border transition whitespace-nowrap ${
+                      className={`py-1.5 border-b-2 transition whitespace-nowrap ${
                         bgSubTab === k
                           ? darkStudio
-                            ? 'ui-sel-dark'
-                            : 'ui-sel-light'
+                            ? 'border-[#f3efe6] text-white font-semibold'
+                            : 'border-[#181715] text-[#181715] font-semibold'
                           : `border-transparent ${mutedCls}`
                       }`}
                     >
@@ -801,8 +935,8 @@ export default function StudioDrawer({
                       {DOPAMINE_GROUPS.map((grp) => (
                         <div
                           key={grp.name}
-                          className={`p-1.5 rounded-lg border space-y-1.5 ${
-                            darkStudio ? 'bg-[#2a2621]/70 border-[#38322b]' : 'bg-[#faf8f4] border-[#e4ddd1]'
+                          className={`p-1.5 rounded-[3px] border space-y-1.5 ${
+                            darkStudio ? 'bg-white/[0.03] border-white/12' : 'bg-white border-[#181715]/12'
                           }`}
                         >
                           <div className="text-[9.5px] opacity-70 text-center truncate">{grp.name}</div>

@@ -22,6 +22,8 @@ CREATE TABLE IF NOT EXISTS friend_requests (
   to_user_id INTEGER NOT NULL,
   note TEXT NOT NULL DEFAULT '',
   status TEXT NOT NULL DEFAULT 'pending',
+  from_perm TEXT NOT NULL DEFAULT 'read',
+  to_perm TEXT NOT NULL DEFAULT 'read',
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
   FOREIGN KEY (from_user_id) REFERENCES users(id) ON DELETE CASCADE,
@@ -44,7 +46,17 @@ CREATE TABLE IF NOT EXISTS books (
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
+CREATE TABLE IF NOT EXISTS upload_assets (
+  filename TEXT PRIMARY KEY,
+  user_id INTEGER NOT NULL,
+  created_at TEXT NOT NULL,
+  orphaned_at TEXT,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
 CREATE INDEX IF NOT EXISTS idx_books_user ON books(user_id, updated_at DESC);
 CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
 CREATE INDEX IF NOT EXISTS idx_freq_to ON friend_requests(to_user_id, status);
 CREATE INDEX IF NOT EXISTS idx_freq_from ON friend_requests(from_user_id, status);
+CREATE INDEX IF NOT EXISTS idx_upload_assets_orphan ON upload_assets(orphaned_at);
+CREATE INDEX IF NOT EXISTS idx_upload_assets_user_created ON upload_assets(user_id, created_at);

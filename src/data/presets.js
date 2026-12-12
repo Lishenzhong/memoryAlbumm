@@ -143,9 +143,66 @@ export const ACCENTS = [
   { id: 'confetti', label: '微粒色块' }
 ];
 
-// 26 Curated Templates: 6 NEW High-End Editorial/Trendy + 20 Preserved & Refined Classics
+// 78 Curated Templates: 50 Clean Whole-Book Theme Templates + 28 Preserved Classics
 export const TEMPLATES = [
-  // ---- NEW: High-Fashion / Kinfolk / Brutus / Popeye / Darkroom Templates ----
+  // ---- Clean Zero-Copy Theme Templates (Swiss / Vivid Pop / Hand-Drawn Journal / Y2K / Couples / Analog Film) ----
+  { id: 'lazy-swiss-hero', name: '瑞士 · 静奢独幅', min: 1, max: 1, usesBg: true, defaultAccent: 'none', badge: '瑞士大刊' },
+  { id: 'lazy-swiss-bleed', name: '瑞士 · 满幅画版', min: 1, max: 1, usesBg: false, defaultAccent: 'none', badge: '瑞士大刊' },
+  { id: 'lazy-swiss-offset', name: '瑞士 · 偏移展墙', min: 1, max: 2, usesBg: true, defaultAccent: 'none', badge: '瑞士大刊' },
+  { id: 'lazy-swiss-duo', name: '瑞士 · 建筑双联', min: 2, max: 2, usesBg: true, defaultAccent: 'none', badge: '瑞士大刊' },
+  { id: 'lazy-swiss-split', name: '瑞士 · 非对称双柱', min: 2, max: 2, usesBg: true, defaultAccent: 'none', badge: '瑞士大刊' },
+  { id: 'lazy-swiss-column', name: '瑞士 · 纵列三联刊', min: 2, max: 3, usesBg: true, defaultAccent: 'none', badge: '瑞士大刊' },
+  { id: 'lazy-swiss-trio', name: '瑞士 · 竖主双辅刊', min: 3, max: 3, usesBg: true, defaultAccent: 'none', badge: '瑞士大刊' },
+  { id: 'lazy-swiss-grid', name: '瑞士 · 网格图鉴', min: 3, max: 4, usesBg: true, defaultAccent: 'none', badge: '瑞士大刊' },
+  { id: 'lazy-swiss-mosaic', name: '瑞士 · 1+3 展墙', min: 4, max: 4, usesBg: true, defaultAccent: 'none', badge: '瑞士大刊' },
+  { id: 'lazy-swiss-quad', name: '瑞士 · 侧主三叠墙', min: 4, max: 4, usesBg: true, defaultAccent: 'none', badge: '瑞士大刊' },
+
+  { id: 'lazy-vivid-block', name: '撞色 · 画报色块', min: 1, max: 2, usesBg: true, defaultAccent: 'none', badge: '高饱和风' },
+  { id: 'lazy-vivid-poster', name: '撞色 · 海报斜幅', min: 1, max: 1, usesBg: true, defaultAccent: 'none', badge: '高饱和风' },
+  { id: 'lazy-vivid-split', name: '撞色 · 色带错位刊', min: 1, max: 2, usesBg: true, defaultAccent: 'none', badge: '高饱和风' },
+  { id: 'lazy-vivid-diagonal', name: '撞色 · 对角画报', min: 2, max: 2, usesBg: true, defaultAccent: 'none', badge: '高饱和风' },
+  { id: 'lazy-vivid-collage', name: '撞色 · 活力拼贴', min: 2, max: 4, usesBg: true, defaultAccent: 'none', badge: '高饱和风' },
+  { id: 'lazy-vivid-trio-fan', name: '撞色 · 阶梯三联志', min: 3, max: 3, usesBg: true, defaultAccent: 'none', badge: '高饱和风' },
+  { id: 'lazy-vivid-strip', name: '撞色 · 节奏三连/四拼', min: 3, max: 4, usesBg: true, defaultAccent: 'none', badge: '高饱和风' },
+  { id: 'lazy-vivid-checker', name: '撞色 · 错格画报墙', min: 4, max: 4, usesBg: true, defaultAccent: 'none', badge: '高饱和风' },
+
+  { id: 'lazy-journal-single', name: '手账 · 手绘波浪框', min: 1, max: 1, usesBg: true, defaultAccent: 'none', badge: '日常手绘' },
+  { id: 'lazy-journal-polaroid', name: '手账 · 胶带拍立得', min: 1, max: 1, usesBg: true, defaultAccent: 'none', badge: '日常手绘' },
+  { id: 'lazy-journal-postcard', name: '手账 · 邮票明信片', min: 1, max: 2, usesBg: true, defaultAccent: 'none', badge: '日常手绘' },
+  { id: 'lazy-journal-duo', name: '手账 · 胶带双拍立得', min: 2, max: 2, usesBg: true, defaultAccent: 'none', badge: '日常手绘' },
+  { id: 'lazy-journal-scrap', name: '手账 · 错落手账簇', min: 2, max: 3, usesBg: true, defaultAccent: 'none', badge: '日常手绘' },
+  { id: 'lazy-journal-cluster', name: '手账 · 胶带斜簇三图', min: 3, max: 3, usesBg: true, defaultAccent: 'none', badge: '日常手绘' },
+  { id: 'lazy-journal-collage', name: '手账 · 日常拼贴页', min: 3, max: 4, usesBg: true, defaultAccent: 'none', badge: '日常手绘' },
+  { id: 'lazy-journal-strip', name: '手账 · 竖条回忆录', min: 3, max: 4, usesBg: true, defaultAccent: 'none', badge: '日常手绘' },
+  { id: 'lazy-journal-mosaic', name: '手账 · 错落双列手账', min: 4, max: 4, usesBg: true, defaultAccent: 'none', badge: '日常手绘' },
+
+  { id: 'lazy-y2k-window', name: '千禧 · 复古弹窗框', min: 1, max: 2, usesBg: true, defaultAccent: 'none', badge: '千禧复古' },
+  { id: 'lazy-y2k-bleed', name: '千禧 · CCD 全屏取景', min: 1, max: 1, usesBg: false, defaultAccent: 'none', badge: '千禧复古' },
+  { id: 'lazy-y2k-inset', name: '千禧 · 双窗画中画', min: 1, max: 2, usesBg: true, defaultAccent: 'none', badge: '千禧复古' },
+  { id: 'lazy-y2k-cascade', name: '千禧 · 层叠多弹窗', min: 2, max: 3, usesBg: true, defaultAccent: 'none', badge: '千禧复古' },
+  { id: 'lazy-y2k-strip', name: '千禧 · CCD 取景条', min: 2, max: 3, usesBg: true, defaultAccent: 'none', badge: '千禧复古' },
+  { id: 'lazy-y2k-grid', name: '千禧 · CCD 银镜格', min: 2, max: 4, usesBg: true, defaultAccent: 'none', badge: '千禧复古' },
+  { id: 'lazy-y2k-matrix', name: '千禧 · 主屏三联窗', min: 4, max: 4, usesBg: true, defaultAccent: 'none', badge: '千禧复古' },
+
+  { id: 'lazy-couple-cinema', name: '私藏 · 电影宽银幕', min: 1, max: 2, usesBg: true, defaultAccent: 'none', badge: '情侣私藏' },
+  { id: 'lazy-couple-bleed', name: '私藏 · 满幅电影帧', min: 1, max: 1, usesBg: false, defaultAccent: 'none', badge: '情侣私藏' },
+  { id: 'lazy-couple-oval', name: '私藏 · 椭圆浮雕框', min: 1, max: 2, usesBg: true, defaultAccent: 'none', badge: '情侣私藏' },
+  { id: 'lazy-couple-panoramic', name: '私藏 · 宽幅剧照联', min: 2, max: 3, usesBg: true, defaultAccent: 'none', badge: '情侣私藏' },
+  { id: 'lazy-couple-triptych', name: '私藏 · 三连拱门廊', min: 3, max: 3, usesBg: true, defaultAccent: 'none', badge: '情侣私藏' },
+  { id: 'lazy-couple-arch', name: '私藏 · 拱门椭圆联', min: 2, max: 4, usesBg: true, defaultAccent: 'none', badge: '情侣私藏' },
+  { id: 'lazy-couple-gallery', name: '私藏 · 剧照画廊四联', min: 4, max: 4, usesBg: true, defaultAccent: 'none', badge: '情侣私藏' },
+
+  { id: 'lazy-film-single', name: '胶片 · 35mm 单帧', min: 1, max: 1, usesBg: true, defaultAccent: 'none', badge: '复古胶片' },
+  { id: 'lazy-film-bleed', name: '胶片 · 暗房满幅帧', min: 1, max: 1, usesBg: false, defaultAccent: 'none', badge: '复古胶片' },
+  { id: 'lazy-film-panoramic', name: '胶片 · XPan 宽银幕', min: 1, max: 2, usesBg: true, defaultAccent: 'none', badge: '复古胶片' },
+  { id: 'lazy-film-diptych', name: '胶片 · 竖幅双联帧', min: 2, max: 2, usesBg: true, defaultAccent: 'none', badge: '复古胶片' },
+  { id: 'lazy-film-strip', name: '胶片 · 35mm 竖连条', min: 2, max: 3, usesBg: true, defaultAccent: 'none', badge: '复古胶片' },
+  { id: 'lazy-film-horizontal', name: '胶片 · 横幅电影条', min: 3, max: 3, usesBg: true, defaultAccent: 'none', badge: '复古胶片' },
+  { id: 'lazy-film-trio-stack', name: '胶片 · 竖主双横帧', min: 3, max: 3, usesBg: true, defaultAccent: 'none', badge: '复古胶片' },
+  { id: 'lazy-film-contact', name: '胶片 · 暗房印样表', min: 3, max: 4, usesBg: true, defaultAccent: 'none', badge: '复古胶片' },
+  { id: 'lazy-film-sheet', name: '胶片 · 1+3 暗房样张', min: 4, max: 4, usesBg: true, defaultAccent: 'none', badge: '复古胶片' },
+
+  // ---- High-Fashion / Kinfolk / Brutus / Popeye / Darkroom Templates (Preserved) ----
   { id: 'tokyo-issue', name: 'Brutus 城市特刊', min: 1, max: 2, usesBg: false, defaultAccent: 'none', badge: '潮刊新品' },
   { id: 'kinfolk-pause', name: 'Kinfolk 静奢留白', min: 1, max: 1, usesBg: false, defaultAccent: 'none', badge: '高奢留白' },
   { id: 'darkroom-poster', name: '暗房胶片海报', min: 1, max: 1, usesBg: false, defaultAccent: 'none', badge: '暗房潮刊' },

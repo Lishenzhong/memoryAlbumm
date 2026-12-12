@@ -2,7 +2,21 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { db, ROOT_DIR, areFriends, serializeBook } from './db.js';
+import { fileURLToPath } from 'node:url';
+import {
+  db,
+  ROOT_DIR,
+  areFriends,
+  getBookPermission,
+  serializeBook,
+  extractBookUploadFilenames,
+  registerUploadedAsset,
+  markAssetsAttached,
+  reconcileBookUpdateAssets,
+  cleanupBookDeletedAssets,
+  sweepExpiredOrphans,
+  cleanupOwnedDraftAssets
+} from './db.js';
 import {
   SESSION_COOKIE_NAME,
   SESSION_TTL_MS,
@@ -14,11 +28,23 @@ import {
   buildSessionCookie,
   buildClearSessionCookie
 } from './auth.js';
-import { saveBase64Image, saveBinaryImage, serveUploadedFile, MAX_IMAGE_BYTES } from './upload.js';
+import { saveBase64Image, saveBinaryImage, deleteUploadedFile, serveUploadedFile, MAX_IMAGE_BYTES } from './upload.js';
 
 const PORT = Number(process.env.PORT || 3188);
 const HOST = process.env.HOST || '0.0.0.0';
 const DIST_DIR = path.join(ROOT_DIR, 'dist');
+let lastReadSweepAt = 0;
+
+function maybeSweepOrphansOnRead() {
+  const now = Date.now();
+  if (now - lastReadSweepAt < 3 * 60 * 1000) return;
+  lastReadSweepAt = now;
+  try {
+    sweepExpiredOrphans(db, deleteUploadedFile, { limit: 25 });
+  } catch {
+    // non-fatal background GC
+  }
+}
 
 const STATIC_MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -241,18 +267,33 @@ async function handleApi(req, res, urlObj) {
   // ---- UPLOADS ----
   if (method === 'POST' && pathname === '/api/uploads') {
     const ct = String(req.headers['content-type'] || '').toLowerCase();
+    let saved;
     if (ct.startsWith('image/')) {
       const buf = await readRawBody(req, MAX_IMAGE_BYTES + 1024);
-      const saved = saveBinaryImage(buf, ct);
-      return sendJson(res, 201, saved);
+      saved = saveBinaryImage(buf, ct);
+    } else {
+      const body = await readJsonBody(req);
+      saved = saveBase64Image(body.dataUrl);
     }
-    const body = await readJsonBody(req);
-    const saved = saveBase64Image(body.dataUrl);
+    registerUploadedAsset(db, saved.filename, user.id, new Date().toISOString());
+    try {
+      sweepExpiredOrphans(db, deleteUploadedFile);
+    } catch {
+      // non-fatal background GC
+    }
     return sendJson(res, 201, saved);
+  }
+
+  if (method === 'POST' && pathname === '/api/uploads/cleanup') {
+    const body = await readJsonBody(req);
+    const urls = Array.isArray(body.urls) ? body.urls : [];
+    const deleted = cleanupOwnedDraftAssets(db, user.id, urls, deleteUploadedFile);
+    return sendJson(res, 200, { ok: true, deleted });
   }
 
   // ---- BOOKS ----
   if (method === 'GET' && pathname === '/api/books') {
+    maybeSweepOrphansOnRead();
     const rows = db.prepare('SELECT * FROM books WHERE user_id = ? ORDER BY updated_at DESC').all(user.id);
     return sendJson(res, 200, { books: rows.map(serializeBook) });
   }
@@ -264,7 +305,8 @@ async function handleApi(req, res, urlObj) {
     const title = String(body.title || 'NEW EDITION').trim().slice(0, 60) || 'NEW EDITION';
     const sub = String(body.sub || 'ISSUE / 2026').trim().slice(0, 60);
     const coverBg = String(body.coverBg || '#B4E1D8');
-    const coverDepth = Number(body.coverDepth || 0);
+    const rawDepth = Number(body.coverDepth);
+    const coverDepth = Number.isFinite(rawDepth) ? Math.round(rawDepth) : 0;
     const coverLayout = ['corner', 'center', 'full'].includes(body.coverLayout) ? body.coverLayout : 'corner';
     const coverImg = String(body.coverImg || 'sample:sea');
     const spreads = Array.isArray(body.spreads) && body.spreads.length
@@ -275,6 +317,13 @@ async function handleApi(req, res, urlObj) {
       INSERT INTO books (id, user_id, title, sub, cover_bg, cover_depth, cover_layout, cover_img, spreads_json, created_at, updated_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(id, user.id, title, sub, coverBg, coverDepth, coverLayout, coverImg, JSON.stringify(spreads), now, now);
+
+    markAssetsAttached(db, extractBookUploadFilenames(coverImg, spreads));
+    try {
+      sweepExpiredOrphans(db, deleteUploadedFile);
+    } catch {
+      // non-fatal GC
+    }
 
     const created = db.prepare('SELECT * FROM books WHERE id = ?').get(id);
     return sendJson(res, 201, { book: serializeBook(created) });
@@ -287,50 +336,77 @@ async function handleApi(req, res, urlObj) {
     if (!row) return sendJson(res, 404, { error: '纪念册不存在' });
 
     if (method === 'GET') {
-      const isOwner = row.user_id === user.id;
-      if (!isOwner && !areFriends(user.id, row.user_id)) {
+      const permission = getBookPermission(user.id, row.user_id);
+      if (permission === 'none') {
         return sendJson(res, 403, { error: '无权查看此私密纪念册' });
       }
-      return sendJson(res, 200, { book: serializeBook(row), readOnly: !isOwner });
+      return sendJson(res, 200, {
+        book: serializeBook(row),
+        permission,
+        readOnly: permission !== 'owner' && permission !== 'edit'
+      });
     }
 
     if (method === 'PUT') {
-      if (row.user_id !== user.id) {
-        return sendJson(res, 403, { error: '好友书架为只读模式，不可修改' });
+      const permission = getBookPermission(user.id, row.user_id);
+      if (permission !== 'owner' && permission !== 'edit') {
+        return sendJson(res, 403, {
+          error: permission === 'read' ? '好友当前仅开放只读权限或已收回共同编辑权限' : '无权修改此纪念册',
+          code: 'PERMISSION_REVOKED'
+        });
       }
       const body = await readJsonBody(req);
       const now = new Date().toISOString();
       const title = body.title !== undefined ? String(body.title).slice(0, 60) : row.title;
       const sub = body.sub !== undefined ? String(body.sub).slice(0, 60) : row.sub;
       const coverBg = body.coverBg !== undefined ? String(body.coverBg) : row.cover_bg;
-      const coverDepth = body.coverDepth !== undefined ? Number(body.coverDepth) : row.cover_depth;
+      const parsedDepth = body.coverDepth !== undefined ? Number(body.coverDepth) : row.cover_depth;
+      const coverDepth = Number.isFinite(parsedDepth) ? Math.round(parsedDepth) : row.cover_depth;
       const coverLayout = ['corner', 'center', 'full'].includes(body.coverLayout) ? body.coverLayout : row.cover_layout;
       const coverImg = body.coverImg !== undefined ? String(body.coverImg) : row.cover_img;
       const spreadsJson = Array.isArray(body.spreads) ? JSON.stringify(body.spreads) : row.spreads_json;
 
+      const prevFiles = extractBookUploadFilenames(row.cover_img, row.spreads_json);
+
       db.prepare(`
         UPDATE books
         SET title = ?, sub = ?, cover_bg = ?, cover_depth = ?, cover_layout = ?, cover_img = ?, spreads_json = ?, updated_at = ?
-        WHERE id = ? AND user_id = ?
-      `).run(title, sub, coverBg, coverDepth, coverLayout, coverImg, spreadsJson, now, bookId, user.id);
+        WHERE id = ?
+      `).run(title, sub, coverBg, coverDepth, coverLayout, coverImg, spreadsJson, now, bookId);
+
+      const nextFiles = extractBookUploadFilenames(coverImg, spreadsJson);
+      reconcileBookUpdateAssets(db, row.user_id, prevFiles, nextFiles, now);
+      try {
+        sweepExpiredOrphans(db, deleteUploadedFile);
+      } catch {
+        // non-fatal GC
+      }
 
       const updated = db.prepare('SELECT * FROM books WHERE id = ?').get(bookId);
-      return sendJson(res, 200, { book: serializeBook(updated) });
+      return sendJson(res, 200, { book: serializeBook(updated), permission });
     }
 
     if (method === 'DELETE') {
       if (row.user_id !== user.id) {
         return sendJson(res, 403, { error: '仅作者本人可删除纪念册' });
       }
+      const bookFiles = extractBookUploadFilenames(row.cover_img, row.spreads_json);
       db.prepare('DELETE FROM books WHERE id = ? AND user_id = ?').run(bookId, user.id);
-      return sendJson(res, 200, { ok: true });
+      const deletedFiles = cleanupBookDeletedAssets(db, bookFiles, deleteUploadedFile);
+      try {
+        sweepExpiredOrphans(db, deleteUploadedFile);
+      } catch {
+        // non-fatal GC
+      }
+      return sendJson(res, 200, { ok: true, deletedFiles });
     }
   }
 
   // ---- FRIENDS & PRIVACY ----
   if (method === 'GET' && pathname === '/api/friends') {
     const friendRows = db.prepare(`
-      SELECT u.id, u.short_id, u.nickname, u.avatar_bg, fr.updated_at AS since
+      SELECT u.id, u.short_id, u.nickname, u.avatar_bg, fr.updated_at AS since,
+             fr.from_user_id, fr.from_perm, fr.to_perm
       FROM friend_requests fr
       JOIN users u ON u.id = CASE WHEN fr.from_user_id = ? THEN fr.to_user_id ELSE fr.from_user_id END
       WHERE fr.status = 'accepted' AND (fr.from_user_id = ? OR fr.to_user_id = ?)
@@ -339,12 +415,17 @@ async function handleApi(req, res, urlObj) {
 
     const friends = friendRows.map((f) => {
       const bookCount = db.prepare('SELECT COUNT(*) AS c FROM books WHERE user_id = ?').get(f.id).c;
+      const iAmFrom = f.from_user_id === user.id;
+      const myGrant = (iAmFrom ? f.from_perm : f.to_perm) === 'edit' ? 'edit' : 'read';
+      const theirGrant = (iAmFrom ? f.to_perm : f.from_perm) === 'edit' ? 'edit' : 'read';
       return {
         shortId: f.short_id,
         nickname: f.nickname,
         avatarBg: f.avatar_bg,
         bookCount,
-        since: f.since
+        since: f.since,
+        myGrant,
+        theirGrant
       };
     });
 
@@ -402,10 +483,10 @@ async function handleApi(req, res, urlObj) {
     }
 
     const now = new Date().toISOString();
-    // If target already sent us a pending request, accept immediately!
+    // If target already sent us a pending request, accept immediately with default read-only permissions!
     const reverse = db.prepare('SELECT * FROM friend_requests WHERE from_user_id = ? AND to_user_id = ?').get(target.id, user.id);
     if (reverse && reverse.status === 'pending') {
-      db.prepare("UPDATE friend_requests SET status = 'accepted', updated_at = ? WHERE id = ?").run(now, reverse.id);
+      db.prepare("UPDATE friend_requests SET status = 'accepted', from_perm = 'read', to_perm = 'read', updated_at = ? WHERE id = ?").run(now, reverse.id);
       return sendJson(res, 200, { autoAccepted: true, message: `对方已向你发出邀请，已自动成为好友（${target.nickname}）` });
     }
 
@@ -414,12 +495,12 @@ async function handleApi(req, res, urlObj) {
       if (existing.status === 'pending') {
         return sendJson(res, 409, { error: '已向对方发送过邀请，等待对方同意中' });
       }
-      db.prepare("UPDATE friend_requests SET status = 'pending', note = ?, updated_at = ? WHERE id = ?")
+      db.prepare("UPDATE friend_requests SET status = 'pending', from_perm = 'read', to_perm = 'read', note = ?, updated_at = ? WHERE id = ?")
         .run(note || '想互看彼此的纪念册书架~', now, existing.id);
     } else {
       db.prepare(`
-        INSERT INTO friend_requests (from_user_id, to_user_id, note, status, created_at, updated_at)
-        VALUES (?, ?, ?, 'pending', ?, ?)
+        INSERT INTO friend_requests (from_user_id, to_user_id, note, status, from_perm, to_perm, created_at, updated_at)
+        VALUES (?, ?, ?, 'pending', 'read', 'read', ?, ?)
       `).run(user.id, target.id, note || '想互看彼此的纪念册书架~', now, now);
     }
 
@@ -439,10 +520,40 @@ async function handleApi(req, res, urlObj) {
     }
     const row = db.prepare('SELECT * FROM friend_requests WHERE id = ? AND to_user_id = ?').get(reqId, user.id);
     if (!row) return sendJson(res, 404, { error: '邀请记录不存在' });
+    if (row.status !== 'pending') return sendJson(res, 409, { error: '该邀请已处理，无法重复操作' });
     const now = new Date().toISOString();
     const newStatus = action === 'accept' ? 'accepted' : 'rejected';
-    db.prepare('UPDATE friend_requests SET status = ?, updated_at = ? WHERE id = ?').run(newStatus, now, reqId);
+    db.prepare("UPDATE friend_requests SET status = ?, from_perm = 'read', to_perm = 'read', updated_at = ? WHERE id = ?")
+      .run(newStatus, now, reqId);
     return sendJson(res, 200, { ok: true, status: newStatus });
+  }
+
+  const permMatch = pathname.match(/^\/api\/friends\/([A-Za-z0-9-]+)\/permission$/);
+  if (method === 'PATCH' && permMatch) {
+    const shortId = permMatch[1].toUpperCase();
+    const body = await readJsonBody(req);
+    const permission = body.permission;
+    if (permission !== 'read' && permission !== 'edit') {
+      return sendJson(res, 400, { error: '权限值无效，仅支持 read 或 edit' });
+    }
+    const friend = db.prepare('SELECT id, short_id, nickname FROM users WHERE UPPER(short_id) = ?').get(shortId);
+    if (!friend) return sendJson(res, 404, { error: '好友不存在' });
+    const row = db.prepare(`
+      SELECT id, from_user_id, to_user_id
+      FROM friend_requests
+      WHERE status = 'accepted'
+        AND ((from_user_id = ? AND to_user_id = ?) OR (from_user_id = ? AND to_user_id = ?))
+      LIMIT 1
+    `).get(user.id, friend.id, friend.id, user.id);
+    if (!row) return sendJson(res, 403, { error: '你们尚未互为好友，无法设置权限' });
+
+    const now = new Date().toISOString();
+    if (row.from_user_id === user.id) {
+      db.prepare('UPDATE friend_requests SET from_perm = ?, updated_at = ? WHERE id = ?').run(permission, now, row.id);
+    } else {
+      db.prepare('UPDATE friend_requests SET to_perm = ?, updated_at = ? WHERE id = ?').run(permission, now, row.id);
+    }
+    return sendJson(res, 200, { ok: true, shortId: friend.short_id, myGrant: permission });
   }
 
   const friendBooksMatch = pathname.match(/^\/api\/friends\/([A-Za-z0-9-]+)\/books$/);
@@ -450,14 +561,16 @@ async function handleApi(req, res, urlObj) {
     const shortId = friendBooksMatch[1].toUpperCase();
     const friend = db.prepare('SELECT id, short_id, nickname, avatar_bg FROM users WHERE UPPER(short_id) = ?').get(shortId);
     if (!friend) return sendJson(res, 404, { error: '好友不存在' });
-    if (!areFriends(user.id, friend.id)) {
+    const permission = getBookPermission(user.id, friend.id);
+    if (permission === 'none') {
       return sendJson(res, 403, { error: '对方尚未同意你的查看邀请，无法访问其书架' });
     }
     const rows = db.prepare('SELECT * FROM books WHERE user_id = ? ORDER BY updated_at DESC').all(friend.id);
     return sendJson(res, 200, {
       friend: { shortId: friend.short_id, nickname: friend.nickname, avatarBg: friend.avatar_bg },
       books: rows.map(serializeBook),
-      readOnly: true
+      permission,
+      readOnly: permission !== 'owner' && permission !== 'edit'
     });
   }
 
@@ -476,7 +589,7 @@ async function handleApi(req, res, urlObj) {
   return sendJson(res, 404, { error: '接口不存在' });
 }
 
-const server = http.createServer(async (req, res) => {
+export async function handleRequest(req, res) {
   try {
     const urlObj = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
     const { pathname } = urlObj;
@@ -501,8 +614,14 @@ const server = http.createServer(async (req, res) => {
       sendJson(res, 500, { error: err.message || '服务器内部错误' });
     }
   }
-});
+}
 
-server.listen(PORT, HOST, () => {
-  console.log(`FLIPZINE server listening on http://127.0.0.1:${PORT}`);
-});
+const isMainModule =
+  process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
+
+if (isMainModule) {
+  const server = http.createServer(handleRequest);
+  server.listen(PORT, HOST, () => {
+    console.log(`memoryAlbumm server listening on http://127.0.0.1:${PORT}`);
+  });
+}

@@ -148,7 +148,7 @@ export default function PageAccentOverlay({ accentId, dark }) {
           className="absolute top-3 left-3 w-10 h-10 rounded-full border border-dashed flex flex-col items-center justify-center -rotate-12"
           style={{ borderColor: ink, background: pillBg, color: ink }}
         >
-          <span className="f-mono text-[5.5px] font-bold">FOLIO</span>
+          <span className="f-mono text-[5.5px] font-bold">ALBUM</span>
           <span className="f-mono text-[8.5px] font-black leading-none">2026</span>
         </div>
         <div
