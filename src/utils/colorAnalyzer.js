@@ -124,11 +124,47 @@ export function makeSamplePhoto(key = 'sea') {
   return SAMPLE_CACHE[key];
 }
 
+const LOCAL_PHOTO_BLOB_CACHE = new Map();
+const MAX_LOCAL_BLOB_CACHE = 120;
+
+export function registerLocalPhotoBlob(serverUrl, blob) {
+  if (!serverUrl || !blob || typeof URL === 'undefined') return '';
+  const existing = LOCAL_PHOTO_BLOB_CACHE.get(serverUrl);
+  if (existing) return existing;
+  const blobUrl = URL.createObjectURL(blob);
+  LOCAL_PHOTO_BLOB_CACHE.set(serverUrl, blobUrl);
+  if (LOCAL_PHOTO_BLOB_CACHE.size > MAX_LOCAL_BLOB_CACHE) {
+    const oldestKey = LOCAL_PHOTO_BLOB_CACHE.keys().next().value;
+    const oldestVal = LOCAL_PHOTO_BLOB_CACHE.get(oldestKey);
+    LOCAL_PHOTO_BLOB_CACHE.delete(oldestKey);
+    try {
+      URL.revokeObjectURL(oldestVal);
+    } catch {
+      // ignore
+    }
+  }
+  return blobUrl;
+}
+
+export function unregisterLocalPhotoBlob(serverUrl) {
+  if (!serverUrl) return;
+  const blobUrl = LOCAL_PHOTO_BLOB_CACHE.get(serverUrl);
+  if (!blobUrl) return;
+  LOCAL_PHOTO_BLOB_CACHE.delete(serverUrl);
+  try {
+    URL.revokeObjectURL(blobUrl);
+  } catch {
+    // ignore
+  }
+}
+
 export function resolvePhotoSrc(src) {
   if (!src) return makeSamplePhoto('sea');
   if (src.startsWith('sample:')) {
     return makeSamplePhoto(src.slice(7));
   }
+  const cachedBlob = LOCAL_PHOTO_BLOB_CACHE.get(src);
+  if (cachedBlob) return cachedBlob;
   return src;
 }
 

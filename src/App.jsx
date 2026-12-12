@@ -16,7 +16,6 @@ import UploadModal from './components/UploadModal';
 import CropModal from './components/CropModal';
 import FriendsModal from './components/FriendsModal';
 import ExportModal from './components/ExportModal';
-import PrintBookView from './components/PrintBookView';
 import CanvasThemePicker from './components/CanvasThemePicker';
 import LazyBookModal from './components/LazyBookModal';
 import { bookSound } from './utils/bookSound';
@@ -1270,9 +1269,6 @@ export default function App() {
           {toastMsg}
         </div>
       </div>
-
-      {/* Dedicated Full-Book Print Layout for PDF Export */}
-      <PrintBookView book={currentBook} />
     </>
   );
 }

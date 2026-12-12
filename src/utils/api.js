@@ -1,5 +1,6 @@
 import { compressImageToBlob, dataUrlToCompressedBlob } from './imageCompress';
 import { setCachedPhotoFocalMeta } from './focalDetector';
+import { registerLocalPhotoBlob } from './colorAnalyzer';
 
 async function request(path, options = {}) {
   const res = await fetch(path, {
@@ -67,8 +68,9 @@ export const api = {
       headers: { 'Content-Type': mime },
       body: blob
     });
-    if (res?.url && focalMeta) {
-      setCachedPhotoFocalMeta(res.url, focalMeta);
+    if (res?.url) {
+      registerLocalPhotoBlob(res.url, blob);
+      if (focalMeta) setCachedPhotoFocalMeta(res.url, focalMeta);
     }
     return { ...res, focalMeta, compressedBlob: blob };
   },

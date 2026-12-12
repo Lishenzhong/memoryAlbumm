@@ -7,7 +7,12 @@ import {
   generateLazyBookPayload
 } from '../data/bookThemes';
 import { api } from '../utils/api';
-import { SAMPLE_KEYS, resolvePhotoSrc } from '../utils/colorAnalyzer';
+import {
+  SAMPLE_KEYS,
+  resolvePhotoSrc,
+  registerLocalPhotoBlob,
+  unregisterLocalPhotoBlob
+} from '../utils/colorAnalyzer';
 import { compressImageToBlob } from '../utils/imageCompress';
 import { analyzePhotosFocalMetaBatch, setCachedPhotoFocalMeta } from '../utils/focalDetector';
 
@@ -108,38 +113,25 @@ export default function LazyBookModal({ open, onClose, onCreatedBook, onToast })
   const [creating, setCreating] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const sessionUploadsRef = useRef(new Set());
-  const previewUrlsRef = useRef(new Set());
-
-  const revokeAllPreviews = () => {
-    previewUrlsRef.current.forEach((u) => {
-      try {
-        URL.revokeObjectURL(u);
-      } catch {
-        // ignore
-      }
-    });
-    previewUrlsRef.current.clear();
-  };
-
-  useEffect(() => () => revokeAllPreviews(), []);
 
   const cleanupDraftUrls = (urls) => {
     const targets = (urls || []).filter((u) => sessionUploadsRef.current.has(u));
     if (!targets.length) return;
-    targets.forEach((u) => sessionUploadsRef.current.delete(u));
+    targets.forEach((u) => {
+      sessionUploadsRef.current.delete(u);
+      unregisterLocalPhotoBlob(u);
+    });
     api.cleanupUploads(targets).catch(() => {});
   };
 
   const handleCloseModal = () => {
     if (uploading || creating) return;
-    revokeAllPreviews();
     cleanupDraftUrls(Array.from(sessionUploadsRef.current));
     onClose();
   };
 
   useEffect(() => {
     if (open) {
-      revokeAllPreviews();
       sessionUploadsRef.current = new Set();
       setPhotos([]);
       setCoverIdx(0);
@@ -227,8 +219,8 @@ export default function LazyBookModal({ open, onClose, onCreatedBook, onToast })
           if (compressed.focalMeta) {
             setCachedPhotoFocalMeta(data.url, compressed.focalMeta);
           }
-          const previewUrl = URL.createObjectURL(compressed.blob);
-          previewUrlsRef.current.add(previewUrl);
+          // Register in global session blob cache so newly created book renders ALL 30 photos in 0ms!
+          const previewUrl = registerLocalPhotoBlob(data.url, compressed.blob);
           if (data.url.startsWith('/uploads/')) {
             sessionUploadsRef.current.add(data.url);
           }
@@ -284,14 +276,6 @@ export default function LazyBookModal({ open, onClose, onCreatedBook, onToast })
 
   const removePhoto = (idx) => {
     const target = photos[idx];
-    if (target?.previewUrl) {
-      previewUrlsRef.current.delete(target.previewUrl);
-      try {
-        URL.revokeObjectURL(target.previewUrl);
-      } catch {
-        // ignore
-      }
-    }
     if (target?.url) {
       cleanupDraftUrls([target.url]);
     }
@@ -333,9 +317,11 @@ export default function LazyBookModal({ open, onClose, onCreatedBook, onToast })
       const res = await api.createBook(payload);
       // Clean up any leftover unused draft uploads from this session
       const unused = Array.from(sessionUploadsRef.current).filter((u) => !usedUrls.has(u));
-      if (unused.length) api.cleanupUploads(unused).catch(() => {});
+      if (unused.length) {
+        unused.forEach((u) => unregisterLocalPhotoBlob(u));
+        api.cleanupUploads(unused).catch(() => {});
+      }
       sessionUploadsRef.current.clear();
-      revokeAllPreviews();
       onCreatedBook(res.book);
     } catch (err) {
       onToast?.(err.message || '一键成书失败，请重试');

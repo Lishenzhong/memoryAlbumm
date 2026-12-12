@@ -391,6 +391,15 @@ export default function PageRenderer({
             <img
               src={resolvePhotoSrc(ph.img)}
               alt={ph.caption || `photo-${pIdx + 1}`}
+              decoding="async"
+              onError={(e) => {
+                const el = e.currentTarget;
+                if (el.dataset.retried) return;
+                el.dataset.retried = '1';
+                if (ph.img && ph.img.startsWith('/uploads/')) {
+                  el.src = `${ph.img}${ph.img.includes('?') ? '&' : '?'}r=${Date.now()}`;
+                }
+              }}
               style={{ objectPosition: `${fx}% ${fy}%` }}
               className="w-full h-full object-cover block pointer-events-none select-none"
             />
